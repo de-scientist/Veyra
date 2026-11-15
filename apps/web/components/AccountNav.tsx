@@ -1,8 +1,8 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import type { Route } from 'next';
 
 import { useModalFocus } from './a11y';
@@ -32,6 +32,7 @@ const adminEntry: { href: Route; label: string; icon: JBIconName } = {
 
 export function AccountNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   // Modal slide-over on mobile: trap, Escape, scroll-lock, focus restore.
@@ -40,7 +41,15 @@ export function AccountNav() {
   // Authorization-driven entry point: shown only when the shared session
   // carries dashboard permission. UX-only; `/admin/*` APIs re-authorize.
   // No per-component `/auth/me` request — the SessionProvider owns fetching.
-  const { session } = useSession();
+  const { session, status } = useSession();
+
+  useEffect(() => {
+    if (status === 'guest') {
+      const next = pathname && pathname.startsWith('/account') ? pathname : '/account';
+      router.replace(`/login?next=${encodeURIComponent(next)}` as Route);
+    }
+  }, [status, pathname, router]);
+
   const showAdmin = session ? can('dashboard.read', session.roles) : false;
 
   const navigation = showAdmin ? [...accountNavigation, adminEntry] : accountNavigation;

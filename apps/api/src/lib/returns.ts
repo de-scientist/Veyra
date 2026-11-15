@@ -269,14 +269,24 @@ export async function completeManualRefund(refundId: string, actorId: string, pr
     if (refund.status === RefundStatus.SUCCEEDED) return refund;
     const processableStatuses: RefundStatus[] = [RefundStatus.REQUESTED, RefundStatus.PENDING, RefundStatus.PROCESSING];
     if (!processableStatuses.includes(refund.status)) throw new HttpError(409, 'REFUND_NOT_PROCESSABLE', 'This refund cannot be processed.');
-    const successfulTotal = await client.refund.aggregate({ where: { paymentId: refund.paymentId, status: RefundStatus.SUCCEEDED }, _sum: { amount: true } });
+    const claimed = await client.refund.updateMany({
+      where: { id: refund.id, status: { in: processableStatuses } },
+      data: { status: RefundStatus.SUCCEEDED, providerReference: providerReference.trim(), processedAt: new Date(), createdBy: actorId },
+    });
+    if (claimed.count === 0) {
+      const current = await client.refund.findUniqueOrThrow({ where: { id: refund.id } });
+      if (current.status === RefundStatus.SUCCEEDED) return current;
+      throw new HttpError(409, 'REFUND_NOT_PROCESSABLE', 'This refund cannot be processed.');
+    }
+    const successfulTotal = await client.refund.aggregate({ where: { paymentId: refund.paymentId, status: RefundStatus.SUCCEEDED, id: { not: refund.id } }, _sum: { amount: true } });
     const total = (successfulTotal._sum.amount ?? new Prisma.Decimal(0)).add(refund.amount);
     if (total.gt(refund.payment.amount)) throw new HttpError(409, 'REFUND_AMOUNT_EXCEEDED', 'Refund exceeds the paid amount.');
     const paymentStatus = total.eq(refund.payment.amount) ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
     await client.refundTransaction.create({ data: { refundId: refund.id, provider: refund.provider, providerReference: providerReference.trim(), amount: refund.amount, currency: refund.currency, status: RefundStatus.SUCCEEDED } });
     await client.payment.update({ where: { id: refund.paymentId }, data: { status: paymentStatus } });
+    await client.order.update({ where: { id: refund.orderId }, data: { paymentStatus } });
     if (refund.returnRequestId) await client.returnRequest.update({ where: { id: refund.returnRequestId }, data: { status: ReturnStatus.RESOLVED, completedAt: new Date(), actorId } });
-    const completed = await client.refund.update({ where: { id: refund.id }, data: { status: RefundStatus.SUCCEEDED, providerReference: providerReference.trim(), processedAt: new Date(), createdBy: actorId } });
+    const completed = await client.refund.findUniqueOrThrow({ where: { id: refund.id } });
     const orderUser = await client.order.findUnique({ where: { id: refund.orderId }, select: { userId: true, orderNumber: true } });
     await enqueueEvent(client, buildEvent('REFUND_SUCCEEDED', 'Refund', refund.id, {
       refundId: refund.id,

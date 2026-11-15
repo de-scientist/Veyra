@@ -39,6 +39,22 @@ describe('CORS contract for credentialed admin UI', () => {
     expect(response.headers['access-control-allow-origin']).not.toBe('*');
   });
 
+  it('rejects cross-origin cookie-authenticated mutating requests (CSRF guard)', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/logout',
+      headers: {
+        origin: 'https://evil.example.com',
+        cookie: 'veyra_session=fake-session-token',
+      },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({
+      success: false,
+      error: { code: 'CSRF_ORIGIN_REJECTED' },
+    });
+  });
+
   afterAll(async () => {
     await app?.close();
   });

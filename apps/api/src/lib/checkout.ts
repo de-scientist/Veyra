@@ -333,8 +333,15 @@ export async function placeOrder(cartId: string, input: CheckoutInput, scope: st
     return { order: serializeOrder(order), confirmationToken, replayed: false };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        const retry = await prisma.checkoutIdempotency.findUnique({ where: { key: idempotencyKey }, include: { order: { include: orderInclude } } });
-        if (retry?.requestHash === requestHash && retry.order) return { order: serializeOrder(retry.order), confirmationToken: undefined, replayed: true };
+        for (let waitAttempt = 0; waitAttempt < 3; waitAttempt += 1) {
+          const retry = await prisma.checkoutIdempotency.findUnique({ where: { key: idempotencyKey }, include: { order: { include: orderInclude } } });
+          if (retry && retry.requestHash !== requestHash) {
+            throw new HttpError(409, 'CHECKOUT_DUPLICATE_REQUEST', 'That idempotency key was already used for a different checkout.');
+          }
+          if (retry?.order) return { order: serializeOrder(retry.order), confirmationToken: undefined, replayed: true };
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        throw new HttpError(409, 'CHECKOUT_CONFLICT', 'A checkout request with this key is already in progress. Please retry.');
       }
       if (isTransientWriteConflict(error)) {
         if (attempt < maxAttempts) continue;

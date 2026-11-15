@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { AccountNav } from '../../components/AccountNav';
 
 export const metadata: Metadata = {
-  title: 'Account | JB Mercantile',
+  title: 'Account',
   robots: { index: false, follow: false },
 };
 

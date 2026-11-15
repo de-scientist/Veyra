@@ -13,7 +13,7 @@ type SearchParams = Record<string, string | string[] | undefined>;
 export async function generateMetadata({ searchParams }: { searchParams?: SearchParams }): Promise<Metadata> {
   const q = typeof searchParams?.q === 'string' ? searchParams.q : '';
   return {
-    title: q ? `Search: ${q} | JB Mercantile` : 'Search | JB Mercantile',
+    title: q ? `Search: ${q}` : 'Search',
     description: 'Search fashion, footwear and kitchen & home essentials at JB Mercantile.',
     // Search result URLs are unbounded — keep them out of the index while
     // still allowing crawlers to follow through to product pages.

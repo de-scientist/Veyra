@@ -26,10 +26,11 @@ const loginSchema = z.object({
 });
 
 export function getCookieOptions() {
+  const isProd = env.NODE_ENV === 'production';
   return {
     httpOnly: true,
-    sameSite: 'none' as const,
-    secure: env.NODE_ENV === 'production',
+    sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax',
+    secure: isProd,
     path: '/',
     maxAge: 60 * 60 * 24 * 7,
   };
@@ -214,7 +215,12 @@ export async function authRoutes(app: FastifyInstance) {
       });
     }
 
-    reply.clearCookie(authCookieName, { path: '/' });
+    const cookieOptions = getCookieOptions();
+    reply.clearCookie(authCookieName, {
+      path: cookieOptions.path,
+      sameSite: cookieOptions.sameSite,
+      secure: cookieOptions.secure,
+    });
 
     return {
       success: true,

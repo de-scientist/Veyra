@@ -117,6 +117,12 @@ npm run build       # API + web production builds
 - [docs/INVENTORY.md](docs/INVENTORY.md) — stock model, movements, reservations
 - [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) — every variable, purpose, secrecy
 - [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) — common failures
+- [docs/JB_MERCANTILE_BASELINE_AUDIT.md](docs/JB_MERCANTILE_BASELINE_AUDIT.md) — Phase 0 baseline audit & findings register
+- [docs/JB_MERCANTILE_UI_UX_DESIGN_SYSTEM.md](docs/JB_MERCANTILE_UI_UX_DESIGN_SYSTEM.md) — Royal Blue (`#004AAD`) design tokens & accessible primitives
+- [docs/JB_MERCANTILE_SECURITY_AUDIT.md](docs/JB_MERCANTILE_SECURITY_AUDIT.md) — security controls & remediated findings
+- [docs/JB_MERCANTILE_E2E_TEST_REPORT.md](docs/JB_MERCANTILE_E2E_TEST_REPORT.md) — static & test verification results
+- [docs/JB_MERCANTILE_DEPLOYMENT_GUIDE.md](docs/JB_MERCANTILE_DEPLOYMENT_GUIDE.md) — Vercel + Render deployment & env configuration
+- [docs/JB_MERCANTILE_RELEASE_READINESS.md](docs/JB_MERCANTILE_RELEASE_READINESS.md) — prioritized defect register & launch blockers
 - [SECURITY.md](SECURITY.md) — security policy
 - [DEPLOYMENT.md](DEPLOYMENT.md) — deployment guide
 - [OPERATIONS-RUNBOOK.md](OPERATIONS-RUNBOOK.md) — runbook

@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+const DEV_AUTH_SECRET = 'development-auth-secret-change-me-123456';
+const DEV_SESSION_SECRET = 'development-session-secret-change-me-123456';
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_HOST: z.string().default('0.0.0.0'),
@@ -11,13 +14,14 @@ const envSchema = z.object({
   RATE_LIMIT_SENSITIVE_MAX: z.coerce.number().int().min(1).max(1000).default(30),
   BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).max(10485760).default(1048576),
   DATABASE_URL: z.string().url(),
-  AUTH_SECRET: z.string().min(32).default('development-auth-secret-change-me-123456'),
-  SESSION_SECRET: z.string().min(32).default('development-session-secret-change-me-123456'),
+  AUTH_SECRET: z.string().min(32).default(DEV_AUTH_SECRET),
+  SESSION_SECRET: z.string().min(32).default(DEV_SESSION_SECRET),
   MPESA_CONSUMER_KEY: z.string().optional(),
   MPESA_CONSUMER_SECRET: z.string().optional(),
   MPESA_SHORTCODE: z.string().optional(),
   MPESA_PASSKEY: z.string().optional(),
   MPESA_CALLBACK_URL: z.string().url().optional(),
+  MPESA_CALLBACK_SECRET: z.string().min(16).optional(),
   MPESA_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
   M_PESA_CONSUMER_KEY: z.string().optional(),
   M_PESA_CONSUMER_SECRET: z.string().optional(),
@@ -52,6 +56,27 @@ const envSchema = z.object({
   // Exact redirect URI registered in Google Cloud. Defaults to the local API
   // callback; production MUST set the exact registered https value.
   GOOGLE_REDIRECT_URI: z.string().url().optional(),
+}).superRefine((data, ctx) => {
+  if (data.NODE_ENV === 'production') {
+    if (data.AUTH_SECRET === DEV_AUTH_SECRET) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['AUTH_SECRET'],
+        message: 'AUTH_SECRET must be explicitly set to a strong secret in production.',
+      });
+    }
+    if (data.SESSION_SECRET === DEV_SESSION_SECRET) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['SESSION_SECRET'],
+        message: 'SESSION_SECRET must be explicitly set to a strong secret in production.',
+      });
+    }
+  }
 });
 
-export const env = envSchema.parse(process.env);
+export function parseEnv(raw: NodeJS.ProcessEnv) {
+  return envSchema.parse(raw);
+}
+
+export const env = parseEnv(process.env);

@@ -1,6 +1,9 @@
+import crypto from 'node:crypto';
+
 import { z } from 'zod';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
+import { env } from '../lib/env.js';
 import { getSessionUserId } from '../lib/shopping.js';
 import { sensitiveLimit } from '../lib/rateLimits.js';
 import { HttpError } from '../lib/errors.js';
@@ -17,6 +20,20 @@ function confirmationToken(request: FastifyRequest) {
   return headerValue(request, 'x-confirmation-token') ?? (request.query as { token?: string }).token;
 }
 
+function verifyMpesaCallbackAuth(request: FastifyRequest) {
+  const expected = env.MPESA_CALLBACK_SECRET;
+  if (!expected) {
+    if (env.NODE_ENV === 'production') {
+      throw new HttpError(401, 'MPESA_CALLBACK_UNAUTHORIZED', 'Callback authentication is not configured.');
+    }
+    return;
+  }
+  const provided = headerValue(request, 'x-mpesa-callback-secret') ?? (request.query as { token?: string }).token;
+  if (!provided || provided.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected))) {
+    throw new HttpError(401, 'MPESA_CALLBACK_UNAUTHORIZED', 'Invalid M-Pesa callback credentials.');
+  }
+}
+
 export async function paymentRoutes(app: FastifyInstance) {
   app.post('/payments/mpesa/initiate', sensitiveLimit(), async (request) => {
     const payload = z.object({ orderNumber: z.string().min(8).max(40) }).parse(request.body);
@@ -27,6 +44,7 @@ export async function paymentRoutes(app: FastifyInstance) {
   });
 
   app.post('/payments/mpesa/callback', async (request) => {
+    verifyMpesaCallbackAuth(request);
     const result = await handleMpesaCallback(request.body);
     return { ResultCode: 0, ResultDesc: result.processed ? 'Accepted' : 'Acknowledged' };
   });

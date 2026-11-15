@@ -24,6 +24,9 @@ function configuration() {
   if (env.NODE_ENV === 'production' && (!env.MPESA_CALLBACK_URL?.startsWith('https://') || env.MPESA_ENVIRONMENT !== 'production')) {
     throw new PaymentProviderError('MPESA_PRODUCTION_CONFIGURATION', 'Production M-Pesa requires production mode and an HTTPS callback URL.', false);
   }
+  if (env.NODE_ENV === 'production' && !env.MPESA_CALLBACK_SECRET) {
+    throw new PaymentProviderError('MPESA_CALLBACK_SECRET_MISSING', 'Production M-Pesa requires MPESA_CALLBACK_SECRET to authenticate callbacks.', false);
+  }
   return {
     consumerKey,
     consumerSecret,
@@ -71,9 +74,18 @@ async function getAccessToken() {
   return token;
 }
 
-function timestamp() {
-  const date = new Date();
-  const parts = [date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds()];
+export function formatMpesaTimestamp(date: Date = new Date()): string {
+  // Safaricom Daraja expects YYYYMMDDHHmmss in East Africa Time (EAT, UTC+3).
+  // Kenya does not observe DST, so shifting UTC by +3 hours is deterministic across locales.
+  const eat = new Date(date.getTime() + 3 * 60 * 60 * 1000);
+  const parts = [
+    eat.getUTCFullYear(),
+    eat.getUTCMonth() + 1,
+    eat.getUTCDate(),
+    eat.getUTCHours(),
+    eat.getUTCMinutes(),
+    eat.getUTCSeconds(),
+  ];
   return parts.map((part) => String(part).padStart(2, '0')).join('');
 }
 
@@ -87,9 +99,10 @@ export class MpesaPaymentProvider implements PaymentProvider {
   async initialize(input: InitializePaymentInput): Promise<ProviderInitiation> {
     const config = configuration();
     if (input.currency !== 'KES') throw new PaymentProviderError('MPESA_INVALID_CURRENCY', 'M-Pesa payments must use KES.', false);
-    if (!Number.isInteger(input.amount) || input.amount <= 0) throw new PaymentProviderError('MPESA_INVALID_AMOUNT', 'The order amount must be a positive whole KES amount.', false);
+    const stkAmount = Math.round(input.amount);
+    if (!Number.isFinite(input.amount) || input.amount <= 0 || stkAmount < 1) throw new PaymentProviderError('MPESA_INVALID_AMOUNT', 'The order amount must be a positive KES amount.', false);
     const token = await getAccessToken();
-    const requestTimestamp = timestamp();
+    const requestTimestamp = formatMpesaTimestamp();
     const password = Buffer.from(`${config.shortcode}${config.passkey}${requestTimestamp}`).toString('base64');
     const body = await requestJson(`${config.baseUrl}/mpesa/stkpush/v1/processrequest`, {
       method: 'POST',
@@ -99,7 +112,7 @@ export class MpesaPaymentProvider implements PaymentProvider {
         Password: password,
         Timestamp: requestTimestamp,
         TransactionType: 'CustomerPayBillOnline',
-        Amount: input.amount,
+        Amount: stkAmount,
         PartyA: phoneForMpesa(input.phone),
         PartyB: config.shortcode,
         PhoneNumber: phoneForMpesa(input.phone),
@@ -123,7 +136,7 @@ export class MpesaPaymentProvider implements PaymentProvider {
     const config = configuration();
     if (!input.providerRequestId) throw new PaymentProviderError('MPESA_QUERY_REQUIRES_REFERENCE', 'A provider request identifier is required to query payment status.', false);
     const token = await getAccessToken();
-    const requestTimestamp = timestamp();
+    const requestTimestamp = formatMpesaTimestamp();
     const password = Buffer.from(`${config.shortcode}${config.passkey}${requestTimestamp}`).toString('base64');
     const body = await requestJson(`${config.baseUrl}/mpesa/stkpushquery/v1/query`, {
       method: 'POST',

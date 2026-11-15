@@ -15,7 +15,7 @@ const siteUrl = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://jb.example.com').re
 export async function generateMetadata({ searchParams }: { searchParams?: SearchParams }): Promise<Metadata> {
   const query = parseDiscoveryQuery(searchParams ?? {});
   const department = query.department ? getDepartmentBySlug(query.department) : undefined;
-  const title = department ? `${department.name} | JB Mercantile` : 'Shop All | JB Mercantile';
+  const title = department ? department.name : 'Shop All';
   const description = department
     ? `Shop ${department.name.toLowerCase()} at JB Mercantile — ${department.description}`
     : 'Shop fashion, footwear and kitchen & home essentials at JB Mercantile.';

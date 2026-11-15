@@ -818,20 +818,57 @@ export async function catalogueRoutes(app: FastifyInstance) {
     }).parse(request.query);
     const where: Prisma.InventoryWhereInput = {};
     if (query.search) where.variant = { OR: [{ sku: { contains: query.search, mode: 'insensitive' } }, { barcode: { contains: query.search, mode: 'insensitive' } }, { product: { name: { contains: query.search, mode: 'insensitive' } } }] };
-    const rows = await prisma.inventory.findMany({
-      where,
-      include: { variant: { include: { product: { select: { id: true, name: true, slug: true, status: true } } } } },
-      orderBy: { updatedAt: 'desc' },
-      skip: (query.page - 1) * query.pageSize,
-      take: query.lowStock || query.outOfStock ? 200 : query.pageSize,
-    });
-    const withAvailability = rows.map((row) => ({ ...row, availableQuantity: row.quantityOnHand - row.quantityReserved }));
-    const filtered = withAvailability.filter((row) => {
-      if (query.outOfStock) return row.availableQuantity <= 0;
-      if (query.lowStock) return row.availableQuantity > 0 && row.availableQuantity <= row.lowStockThreshold;
-      return true;
-    });
-    return { success: true, data: { inventory: filtered, pagination: { page: query.page, pageSize: query.pageSize, total: filtered.length, totalPages: Math.max(1, Math.ceil(filtered.length / query.pageSize)) } } };
+    if (query.lowStock || query.outOfStock) {
+      const rows = await prisma.inventory.findMany({
+        where,
+        include: { variant: { include: { product: { select: { id: true, name: true, slug: true, status: true } } } } },
+        orderBy: { updatedAt: 'desc' },
+      });
+      const filtered = rows
+        .map((row) => ({ ...row, availableQuantity: row.quantityOnHand - row.quantityReserved }))
+        .filter((row) => {
+          if (query.outOfStock) return row.availableQuantity <= 0;
+          return row.availableQuantity > 0 && row.availableQuantity <= row.lowStockThreshold;
+        });
+      const start = (query.page - 1) * query.pageSize;
+      const paged = filtered.slice(start, start + query.pageSize);
+      return {
+        success: true,
+        data: {
+          inventory: paged,
+          pagination: {
+            page: query.page,
+            pageSize: query.pageSize,
+            total: filtered.length,
+            totalPages: Math.max(1, Math.ceil(filtered.length / query.pageSize)),
+          },
+        },
+      };
+    }
+
+    const [rows, total] = await Promise.all([
+      prisma.inventory.findMany({
+        where,
+        include: { variant: { include: { product: { select: { id: true, name: true, slug: true, status: true } } } } },
+        orderBy: { updatedAt: 'desc' },
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+      }),
+      prisma.inventory.count({ where }),
+    ]);
+    const inventory = rows.map((row) => ({ ...row, availableQuantity: row.quantityOnHand - row.quantityReserved }));
+    return {
+      success: true,
+      data: {
+        inventory,
+        pagination: {
+          page: query.page,
+          pageSize: query.pageSize,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / query.pageSize)),
+        },
+      },
+    };
   });
 
   app.get('/admin/inventory/movements', { preHandler: [requireOperationsAccess, requirePermission('inventory.manage')] }, async (request) => {

@@ -9,7 +9,7 @@ import { JBLoading } from '../../components/JBLoading';
 import { JB_CONTACT_PHONE_DISPLAY, JB_CONTACT_PHONE_TEL } from '../../lib/business-contact';
 
 export const metadata: Metadata = {
-  title: 'Create account | JB Mercantile',
+  title: 'Create account',
   description: 'Create a JB Mercantile account to shop faster, track orders, and manage returns.',
   robots: { index: false, follow: false },
 };

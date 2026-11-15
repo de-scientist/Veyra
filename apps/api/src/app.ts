@@ -113,6 +113,28 @@ export async function buildApp(): Promise<FastifyInstance> {
   // encapsulation means hook-thrown errors (e.g. auth guards in preHandler)
   // would otherwise fall back to the framework default error shape.
   await app.register(async (instance) => {
+    const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+    instance.addHook('onRequest', async (request, reply) => {
+      if (!mutatingMethods.has(request.method)) return;
+      const path = request.url.split('?')[0] ?? '';
+      if (path === '/api/v1/payments/mpesa/callback' || path.startsWith('/api/v1/notifications/webhooks/')) return;
+      if (!request.cookies?.veyra_session) return;
+
+      const originHeader = Array.isArray(request.headers.origin) ? request.headers.origin[0] : request.headers.origin;
+      const secFetchSite = Array.isArray(request.headers['sec-fetch-site']) ? request.headers['sec-fetch-site'][0] : request.headers['sec-fetch-site'];
+      if (originHeader && !isAllowedOrigin(originHeader)) {
+        return reply.status(403).send({
+          success: false,
+          error: { code: 'CSRF_ORIGIN_REJECTED', message: 'Cross-origin request rejected.', requestId: request.id },
+        });
+      }
+      if (!originHeader && secFetchSite === 'cross-site') {
+        return reply.status(403).send({
+          success: false,
+          error: { code: 'CSRF_ORIGIN_REJECTED', message: 'Cross-site request rejected.', requestId: request.id },
+        });
+      }
+    });
     instance.setNotFoundHandler((request, reply) => {
       reply.status(404).send({
         success: false,

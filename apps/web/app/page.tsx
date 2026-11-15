@@ -58,7 +58,7 @@ export default async function HomePage() {
       ) : null}
       <HeroCarousel />
 
-      <section className="section-block" aria-labelledby="jb-departments" id="jb-departments">
+      <section className="section-block" aria-labelledby="jb-departments-heading" id="jb-departments">
         <div className="section-heading">
           <h2 id="jb-departments-heading">Shop by department</h2>
           <Link href="/shop">Browse all</Link>

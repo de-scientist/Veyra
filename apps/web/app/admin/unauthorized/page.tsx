@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Not authorized | JB Mercantile',
+  title: 'Not authorized',
   description: 'You do not have permission to access the JB Mercantile operations area.',
   robots: { index: false, follow: false },
 };

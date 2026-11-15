@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { AdminShell } from './AdminShell';
 
 export const metadata: Metadata = {
-  title: 'Admin | JB Mercantile',
+  title: 'Admin',
   robots: { index: false, follow: false },
 };
 
