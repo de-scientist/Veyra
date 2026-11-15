@@ -7,7 +7,7 @@ import { buildApp } from '../../app.js';
 import { hashPassword, hashToken } from '../auth.js';
 import { env } from '../env.js';
 import { prisma } from '../prisma.js';
-import { handleMpesaCallback } from './service.js';
+import { getPaymentReconciliationReport, handleMpesaCallback } from './service.js';
 import { resetMpesaTokenCacheForTests } from './mpesa.js';
 
 /**
@@ -470,6 +470,42 @@ describe('payments + M-Pesa (Phase C)', () => {
       const entries = await prisma.auditLog.findMany({ where: { entity: 'Payment', entityId: payment.id, action: 'PAYMENT_UPDATED' }, orderBy: { createdAt: 'asc' } });
       expect(entries.length).toBeGreaterThanOrEqual(2);
       expect(entries[entries.length - 1].after).toMatchObject({ status: 'PAID' });
+    });
+  });
+
+  describe('callback authentication and reconciliation', () => {
+    it('rejects unauthenticated or wrong-secret callbacks when MPESA_CALLBACK_SECRET is configured and accepts valid token/header', async () => {
+      const { order, grandTotal, token } = await createOrder();
+      const started = await initiate(order.orderNumber, `phase-c-cbauth-${stamp}-123456`, token);
+      const checkoutRequestId = (started.json() as { data: { providerRequestId: string } }).data.providerRequestId;
+      const prevSecret = env.MPESA_CALLBACK_SECRET;
+      env.MPESA_CALLBACK_SECRET = 'test-mpesa-callback-secret-123456';
+      try {
+        const missing = await app.inject({ method: 'POST', url: '/api/v1/payments/mpesa/callback', payload: stkCallback(checkoutRequestId, { amount: grandTotal }) });
+        expect(missing.statusCode).toBe(401);
+
+        const wrongLength = await app.inject({ method: 'POST', url: '/api/v1/payments/mpesa/callback?token=short', payload: stkCallback(checkoutRequestId, { amount: grandTotal }) });
+        expect(wrongLength.statusCode).toBe(401);
+
+        const wrongSameLen = await app.inject({ method: 'POST', url: '/api/v1/payments/mpesa/callback', headers: { 'x-mpesa-callback-secret': 'wrong-mpesa-callback-secret-12345' }, payload: stkCallback(checkoutRequestId, { amount: grandTotal }) });
+        expect(wrongSameLen.statusCode).toBe(401);
+
+        const valid = await app.inject({ method: 'POST', url: `/api/v1/payments/mpesa/callback?token=${env.MPESA_CALLBACK_SECRET}`, payload: stkCallback(checkoutRequestId, { amount: grandTotal }) });
+        expect(valid.statusCode).toBe(200);
+        const updatedOrder = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+        expect(updatedOrder.paymentStatus).toBe('PAID');
+      } finally {
+        env.MPESA_CALLBACK_SECRET = prevSecret;
+      }
+    });
+
+    it('reports stale pending and mismatched-amount failures in reconciliation report', async () => {
+      const { order, grandTotal, token } = await createOrder();
+      const started = await initiate(order.orderNumber, `phase-c-recon-${stamp}-123456`, token);
+      const checkoutRequestId = (started.json() as { data: { providerRequestId: string } }).data.providerRequestId;
+      await handleMpesaCallback(stkCallback(checkoutRequestId, { amount: grandTotal + 100 }));
+      const report = await getPaymentReconciliationReport(10);
+      expect(report.mismatchedFailures.some((entry) => entry.orderNumber === order.orderNumber)).toBe(true);
     });
   });
 });

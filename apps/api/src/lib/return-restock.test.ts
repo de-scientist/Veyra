@@ -3,7 +3,7 @@ import { ReturnCondition, ReturnDisposition, ReturnType } from '@prisma/client';
 
 import { hashPassword } from './auth.js';
 import { prisma } from './prisma.js';
-import { inspectReturn } from './returns.js';
+import { completeManualRefund, inspectReturn } from './returns.js';
 
 /**
  * Phase 4: the inspection restock path must add sellable stock exactly once,
@@ -106,5 +106,53 @@ describe('return inspection restock claim', () => {
       code: 'RETURN_RESTOCK_CONFLICT',
     });
     expect((await prisma.inventory.findUniqueOrThrow({ where: { variantId } })).quantityOnHand).toBe(before);
+  });
+
+  it('serializes concurrent refunds on the same payment and syncs Order.paymentStatus', async () => {
+    const order = await prisma.order.create({
+      data: {
+        orderNumber: `ORD-RFND-${stamp}`.slice(0, 30),
+        userId: actorId,
+        customerName: 'Refund Concurrency',
+        customerEmail: `refund-${stamp}@example.com`,
+        customerPhone: '+254712345678',
+        subtotal: 1000,
+        grandTotal: 1000,
+        currency: 'KES',
+        status: 'COMPLETED',
+        paymentStatus: 'PAID',
+      },
+    });
+    created.orders.push(order.id);
+    const payment = await prisma.payment.create({
+      data: { orderId: order.id, provider: 'MPESA', status: 'PAID', amount: 1000, currency: 'KES' },
+    });
+    const refundA = await prisma.refund.create({
+      data: { refundNumber: `RFN-A-${stamp}`.slice(0, 30), orderId: order.id, paymentId: payment.id, amount: 600, currency: 'KES', status: 'PENDING', idempotencyKey: `rfn-a-${stamp}`, reason: 'Partial refund A' },
+    });
+    const refundB = await prisma.refund.create({
+      data: { refundNumber: `RFN-B-${stamp}`.slice(0, 30), orderId: order.id, paymentId: payment.id, amount: 600, currency: 'KES', status: 'PENDING', idempotencyKey: `rfn-b-${stamp}`, reason: 'Partial refund B' },
+    });
+
+    try {
+      const results = await Promise.allSettled([
+        completeManualRefund(refundA.id, actorId, `REF-A-${stamp}`),
+        completeManualRefund(refundB.id, actorId, `REF-B-${stamp}`),
+      ]);
+      const fulfilled = results.filter((r) => r.status === 'fulfilled');
+      const rejected = results.filter((r) => r.status === 'rejected');
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+
+      const freshOrder = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+      const freshPayment = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
+      expect(freshPayment.status).toBe('PARTIALLY_REFUNDED');
+      expect(freshOrder.paymentStatus).toBe('PARTIALLY_REFUNDED');
+    } finally {
+      await prisma.auditLog.deleteMany({ where: { entity: 'Refund', entityId: { in: [refundA.id, refundB.id] } } });
+      await prisma.refundTransaction.deleteMany({ where: { refundId: { in: [refundA.id, refundB.id] } } });
+      await prisma.refund.deleteMany({ where: { id: { in: [refundA.id, refundB.id] } } });
+      await prisma.payment.deleteMany({ where: { id: payment.id } });
+    }
   });
 });

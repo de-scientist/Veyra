@@ -99,8 +99,8 @@ export class MpesaPaymentProvider implements PaymentProvider {
   async initialize(input: InitializePaymentInput): Promise<ProviderInitiation> {
     const config = configuration();
     if (input.currency !== 'KES') throw new PaymentProviderError('MPESA_INVALID_CURRENCY', 'M-Pesa payments must use KES.', false);
-    const stkAmount = Math.round(input.amount);
-    if (!Number.isFinite(input.amount) || input.amount <= 0 || stkAmount < 1) throw new PaymentProviderError('MPESA_INVALID_AMOUNT', 'The order amount must be a positive KES amount.', false);
+    if (!Number.isInteger(input.amount) || input.amount <= 0) throw new PaymentProviderError('MPESA_INVALID_AMOUNT', 'The order amount must be a positive whole KES amount.', false);
+    const stkAmount = input.amount;
     const token = await getAccessToken();
     const requestTimestamp = formatMpesaTimestamp();
     const password = Buffer.from(`${config.shortcode}${config.passkey}${requestTimestamp}`).toString('base64');

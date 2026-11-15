@@ -326,7 +326,7 @@ export async function placeOrder(cartId: string, input: CheckoutInput, scope: st
         currency: 'KES',
       }, userId ?? null));
       return transaction.order.findUniqueOrThrow({ where: { id: createdOrder.id }, include: orderInclude });
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 15000 });
 
     afterCommitNotify();
 

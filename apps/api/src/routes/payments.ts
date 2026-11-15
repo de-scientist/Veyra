@@ -7,7 +7,7 @@ import { env } from '../lib/env.js';
 import { getSessionUserId } from '../lib/shopping.js';
 import { sensitiveLimit } from '../lib/rateLimits.js';
 import { HttpError } from '../lib/errors.js';
-import { getPaymentStatus, handleMpesaCallback, initiateMpesaPayment, queryPaymentTransaction } from '../lib/payments/service.js';
+import { getPaymentReconciliationReport, getPaymentStatus, handleMpesaCallback, initiateMpesaPayment, queryPaymentTransaction, runMpesaReconciliation } from '../lib/payments/service.js';
 import { MANUAL_CHANNELS, listManualPending, rejectManualPayment, submitManualPayment, verifyManualPayment } from '../lib/payments/manual.js';
 import { requireFinancialAccess, requirePermission } from '../middleware/auth.js';
 
@@ -79,6 +79,16 @@ export async function paymentRoutes(app: FastifyInstance) {
 
   app.get('/admin/payments/manual-pending', { preHandler: [requireFinancialAccess, requirePermission('payments.read')] }, async () => {
     return { success: true, data: await listManualPending() };
+  });
+
+  app.get('/admin/payments/reconciliation', { preHandler: [requireFinancialAccess, requirePermission('payments.read')] }, async (request) => {
+    const query = z.object({ staleMinutes: z.coerce.number().int().min(1).max(10080).default(10) }).parse(request.query);
+    return { success: true, data: await getPaymentReconciliationReport(query.staleMinutes) };
+  });
+
+  app.post('/admin/payments/reconciliation/run', { preHandler: [requireFinancialAccess, requirePermission('payments.manage')] }, async (request) => {
+    const body = z.object({ staleMinutes: z.coerce.number().int().min(1).max(10080).default(10) }).parse(request.body ?? {});
+    return { success: true, data: await runMpesaReconciliation(body.staleMinutes) };
   });
 
   app.post('/admin/payments/:paymentId/verify', { preHandler: [requireFinancialAccess, requirePermission('payments.manage')] }, async (request) => {

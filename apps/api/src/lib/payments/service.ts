@@ -83,7 +83,7 @@ export async function initiateMpesaPayment(orderNumber: string, idempotencyKey: 
   const transaction = await prisma.paymentTransaction.create({ data: { paymentId: payment.id, provider: 'MPESA', amount: payment.amount, currency: payment.currency, status: 'PENDING', idempotencyKey: correlationKey } });
   try {
     const amount = Number(payment.amount);
-    const initiation = await provider.initialize({ amount, currency: payment.currency, phone: order.customerPhone, accountReference: order.orderNumber, transactionDescription: 'Veyra order', idempotencyKey: correlationKey });
+    const initiation = await provider.initialize({ amount, currency: payment.currency, phone: order.customerPhone, accountReference: order.orderNumber, transactionDescription: 'JB Mercantile', idempotencyKey: correlationKey });
     const updated = await prisma.$transaction(async (client) => {
       await client.paymentTransaction.update({ where: { id: transaction.id }, data: { providerRequestId: initiation.providerRequestId, providerMerchantRequestId: initiation.providerMerchantRequestId, rawResponse: initiation.rawResponse as Prisma.InputJsonValue, status: initiation.accepted ? 'PENDING' : 'FAILED', failureReason: initiation.accepted ? null : initiation.customerMessage } });
       const next = await client.payment.update({ where: { id: payment.id }, data: { status: initiation.accepted ? 'PENDING' : 'FAILED', failureReason: initiation.accepted ? null : initiation.customerMessage }, include: { order: true } });
@@ -375,4 +375,94 @@ export async function queryPaymentTransaction(paymentId: string, userId?: string
     pending: fresh.status !== 'PAID' && fresh.status !== 'FAILED',
     reconciliationRequired: 'reconciliationRequired' in outcome ? outcome.reconciliationRequired : undefined,
   };
+}
+
+export async function getPaymentReconciliationReport(staleMinutes = 10) {
+  const cutoff = new Date(Date.now() - staleMinutes * 60 * 1000);
+  const [stalePending, mismatchedFailures, statusDesyncs, paidOrdersWithActiveReservations] = await Promise.all([
+    prisma.payment.findMany({
+      where: { provider: 'MPESA', status: 'PENDING', updatedAt: { lt: cutoff } },
+      include: {
+        order: { select: { id: true, orderNumber: true, grandTotal: true, paymentStatus: true, status: true } },
+        transactions: { where: { status: 'PENDING' }, orderBy: { createdAt: 'desc' }, take: 1 },
+      },
+      orderBy: { updatedAt: 'asc' },
+      take: 100,
+    }),
+    prisma.payment.findMany({
+      where: { failureReason: { startsWith: 'RECONCILIATION_REQUIRED' } },
+      include: { order: { select: { id: true, orderNumber: true, grandTotal: true, paymentStatus: true } } },
+      orderBy: { updatedAt: 'desc' },
+      take: 100,
+    }),
+    prisma.payment.findMany({
+      where: {
+        OR: [
+          { status: 'PAID', order: { paymentStatus: { notIn: ['PAID', 'REFUNDED', 'PARTIALLY_REFUNDED'] } } },
+          { status: 'REFUNDED', order: { paymentStatus: { not: 'REFUNDED' } } },
+        ],
+      },
+      include: { order: { select: { id: true, orderNumber: true, paymentStatus: true, status: true } } },
+      take: 100,
+    }),
+    prisma.order.findMany({
+      where: { paymentStatus: 'PAID', reservations: { some: { status: 'ACTIVE' } } },
+      select: { id: true, orderNumber: true, status: true, paymentStatus: true },
+      take: 100,
+    }),
+  ]);
+
+  return {
+    stalePending: stalePending.map((p) => ({
+      paymentId: p.id,
+      orderNumber: p.order.orderNumber,
+      amount: Number(p.amount),
+      updatedAt: p.updatedAt,
+      latestCheckoutRequestId: p.transactions[0]?.providerRequestId ?? null,
+    })),
+    mismatchedFailures: mismatchedFailures.map((p) => ({
+      paymentId: p.id,
+      orderNumber: p.order.orderNumber,
+      amount: Number(p.amount),
+      failureReason: p.failureReason,
+      updatedAt: p.updatedAt,
+    })),
+    statusDesyncs: statusDesyncs.map((p) => ({
+      paymentId: p.id,
+      paymentStatus: p.status,
+      orderNumber: p.order.orderNumber,
+      orderPaymentStatus: p.order.paymentStatus,
+    })),
+    paidOrdersWithActiveReservations,
+  };
+}
+
+export async function runMpesaReconciliation(staleMinutes = 10) {
+  const report = await getPaymentReconciliationReport(staleMinutes);
+  const probed: Array<{ paymentId: string; orderNumber: string; outcome: string }> = [];
+
+  for (const item of report.stalePending) {
+    if (!item.latestCheckoutRequestId) {
+      probed.push({ paymentId: item.paymentId, orderNumber: item.orderNumber, outcome: 'NO_PROVIDER_REQUEST_ID' });
+      continue;
+    }
+    try {
+      const probe = await provider.queryTransaction({ providerRequestId: item.latestCheckoutRequestId });
+      if (probe.resultCode === undefined) {
+        probed.push({ paymentId: item.paymentId, orderNumber: item.orderNumber, outcome: 'STILL_PENDING' });
+        continue;
+      }
+      await applyProviderResult({
+        checkoutRequestId: item.latestCheckoutRequestId,
+        resultCode: probe.resultCode,
+        resultDescription: probe.resultDesc ?? 'Status returned by reconciliation query.',
+        raw: probe.rawResponse,
+      });
+      probed.push({ paymentId: item.paymentId, orderNumber: item.orderNumber, outcome: probe.resultCode === 0 ? 'CONFIRMED_PAID' : 'MARKED_FAILED' });
+    } catch (error) {
+      probed.push({ paymentId: item.paymentId, orderNumber: item.orderNumber, outcome: error instanceof Error ? error.message : 'PROBE_ERROR' });
+    }
+  }
+
+  return { ...report, probed };
 }
