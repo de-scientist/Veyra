@@ -7,20 +7,50 @@ import { ProductEmptyState, ProductGrid } from '../../../components/ProductGrid'
 import { JBIcon } from '../../../components/JBIcons';
 import { FilterPanel, FilterSheetHost, SortControl } from '../../../components/DiscoveryFilters';
 import { discoveryQueryString, parseDiscoveryQuery } from '../../../lib/catalog';
+import { toJsonLd } from '../../../lib/json-ld';
+import {
+  buildBreadcrumbJsonLd,
+  buildCollectionPageJsonLd,
+  buildPageMetadata,
+} from '../../../lib/seo';
 import { discoverProducts, getCollectionBySlug } from '../../../lib/storefront';
-
-const siteUrl = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://jb.example.com').replace(/\/$/, '');
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+function hasActiveFacets(raw?: SearchParams): boolean {
+  if (!raw) return false;
+  return Object.keys(raw).some((key) => {
+    const val = raw[key];
+    return Array.isArray(val) ? val.some(Boolean) : Boolean(val);
+  });
+}
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: { slug: string };
+  searchParams?: SearchParams;
+}): Promise<Metadata> {
   const collection = await getCollectionBySlug(params.slug).catch(() => undefined);
-  if (!collection) return { title: 'Collection not found | JB Mercantile' };
-  return {
-    title: `${collection.name} | JB Mercantile`,
-    description: `${collection.description} Shop the ${collection.name} collection at JB Mercantile.`,
-    alternates: { canonical: `${siteUrl}/collections/${collection.slug}` },
-  };
+  if (!collection) {
+    return buildPageMetadata({
+      title: 'Collection not found',
+      description: 'The requested collection could not be found on JB Mercantile.',
+      path: `/collections/${params.slug}`,
+      noIndex: true,
+    });
+  }
+  const desc = collection.description
+    ? `${collection.description} Shop the ${collection.name} collection at JB Mercantile in Kenya.`
+    : `Shop the ${collection.name} collection at JB Mercantile in Kenya.`;
+  return buildPageMetadata({
+    title: collection.name,
+    description: desc,
+    path: `/collections/${collection.slug}`,
+    image: collection.image ?? null,
+    noIndex: hasActiveFacets(searchParams),
+  });
 }
 
 export default async function CollectionPage({
@@ -79,8 +109,23 @@ export default async function CollectionPage({
     return `${basePath}${s ? `?${s}` : ''}` as Route;
   };
 
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: 'Home', path: '/' },
+    { name: 'Shop', path: '/shop' },
+    { name: collection.name, path: `/collections/${collection.slug}` },
+  ]);
+
+  const collectionJsonLd = buildCollectionPageJsonLd({
+    name: collection.name,
+    description: collection.description || `Shop the ${collection.name} collection at JB Mercantile.`,
+    path: `/collections/${collection.slug}`,
+    products: items.map((item) => ({ slug: item.slug, name: item.name })),
+  });
+
   return (
     <main className="container page-shell">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(breadcrumbJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(collectionJsonLd) }} />
       <nav aria-label="Breadcrumb" className="breadcrumbs">
         <ol>
           <li><Link href="/">Home</Link></li>

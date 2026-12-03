@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getOrderDetail, reorder, type AccountOrder, type AccountOrderItem } from '../../../../lib/shopping-api';
 import { PriceDisplay } from '../../../../components/PriceDisplay';
+import { ProductImage } from '../../../../components/ProductImage';
 import { StatusBadge } from '../../../../components/jb-ui';
 import { useToast } from '../../../../components/Toast';
 
@@ -110,7 +111,7 @@ export default function OrderDetailPage({ params }: OrderDetailPageProps) {
             <article key={item.id} className="account-order-item">
               <div className="account-order-item__image">
                 {item.productImage ? (
-                  <img src={item.productImage} alt={item.productName} />
+                  <ProductImage src={item.productImage} alt={item.productName} width={120} height={150} sizes="96px" />
                 ) : (
                   <div className="cart-item__placeholder">No image</div>
                 )}

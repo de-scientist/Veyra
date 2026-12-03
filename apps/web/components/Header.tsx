@@ -256,7 +256,10 @@ export function Header() {
               </details>
             ))}
             <Link href={collectionsHref as Route} onClick={() => setMenuOpen(false)}>Collections</Link>
+            <Link href="/categories" onClick={() => setMenuOpen(false)}>All Categories</Link>
             <Link href="/search" onClick={() => setMenuOpen(false)}>Search</Link>
+            <Link href="/faq" onClick={() => setMenuOpen(false)}>FAQ &amp; Help</Link>
+            <Link href="/contact" onClick={() => setMenuOpen(false)}>Contact Us</Link>
             {status === 'authenticated' && session ? (
               <>
                 <Link href="/account" onClick={() => setMenuOpen(false)}>My Account</Link>

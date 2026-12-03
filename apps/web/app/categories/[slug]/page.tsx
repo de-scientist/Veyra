@@ -6,20 +6,49 @@ import { notFound } from 'next/navigation';
 import { ProductEmptyState, ProductGrid } from '../../../components/ProductGrid';
 import { FilterPanel, FilterSheetHost, SortControl } from '../../../components/DiscoveryFilters';
 import { discoveryQueryString, getDepartmentBySlug, parseDiscoveryQuery } from '../../../lib/catalog';
+import { toJsonLd } from '../../../lib/json-ld';
+import {
+  buildBreadcrumbJsonLd,
+  buildCollectionPageJsonLd,
+  buildPageMetadata,
+} from '../../../lib/seo';
 import { discoverProducts, getCategoryBySlug, getSubcategories } from '../../../lib/storefront';
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-const siteUrl = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://jb.example.com').replace(/\/$/, '');
+function hasActiveFacets(raw?: SearchParams): boolean {
+  if (!raw) return false;
+  return Object.keys(raw).some((key) => {
+    const val = raw[key];
+    return Array.isArray(val) ? val.some(Boolean) : Boolean(val);
+  });
+}
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: { slug: string };
+  searchParams?: SearchParams;
+}): Promise<Metadata> {
   const category = await getCategoryBySlug(params.slug).catch(() => undefined);
-  if (!category) return { title: 'Category not found | JB Mercantile' };
-  return {
-    title: `${category.name} | JB Mercantile`,
-    description: `${category.description} Shop ${category.name.toLowerCase()} at JB Mercantile with secure checkout and M-Pesa payments.`,
-    alternates: { canonical: `${siteUrl}/categories/${category.slug}` },
-  };
+  if (!category) {
+    return buildPageMetadata({
+      title: 'Category not found',
+      description: 'The requested category could not be found on JB Mercantile.',
+      path: `/categories/${params.slug}`,
+      noIndex: true,
+    });
+  }
+  const desc = category.description
+    ? `${category.description} Shop ${category.name.toLowerCase()} at JB Mercantile in Kenya with M-Pesa checkout.`
+    : `Shop ${category.name.toLowerCase()} at JB Mercantile in Kenya with M-Pesa checkout.`;
+  return buildPageMetadata({
+    title: category.name,
+    description: desc,
+    path: `/categories/${category.slug}`,
+    noIndex: hasActiveFacets(searchParams),
+  });
 }
 
 export default async function CategoryPage({ params, searchParams }: { params: { slug: string }; searchParams?: SearchParams }) {
@@ -49,8 +78,24 @@ export default async function CategoryPage({ params, searchParams }: { params: {
     return `${basePath}${s ? `?${s}` : ''}` as Route;
   };
 
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: 'Home', path: '/' },
+    { name: 'Categories', path: '/categories' },
+    ...(department ? [{ name: department.name, path: `/shop?department=${department.slug}` }] : []),
+    { name: category.name, path: `/categories/${category.slug}` },
+  ]);
+
+  const collectionJsonLd = buildCollectionPageJsonLd({
+    name: category.name,
+    description: category.description || `Shop ${category.name} at JB Mercantile.`,
+    path: `/categories/${category.slug}`,
+    products: items.map((item) => ({ slug: item.slug, name: item.name })),
+  });
+
   return (
     <main className="container page-shell">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(breadcrumbJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(collectionJsonLd) }} />
       <nav aria-label="Breadcrumb" className="breadcrumbs">
         <ol>
           <li><Link href="/">Home</Link></li>

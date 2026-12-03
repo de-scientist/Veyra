@@ -6,24 +6,39 @@ import { ProductEmptyState, ProductGrid } from '../../components/ProductGrid';
 import { JBIcon } from '../../components/JBIcons';
 import { FilterPanel, FilterSheetHost, SortControl } from '../../components/DiscoveryFilters';
 import { discoveryQueryString, getDepartmentBySlug, parseDiscoveryQuery } from '../../lib/catalog';
+import { toJsonLd } from '../../lib/json-ld';
+import {
+  buildBreadcrumbJsonLd,
+  buildCollectionPageJsonLd,
+  buildPageMetadata,
+} from '../../lib/seo';
 import { discoverProducts, getDepartmentCategories } from '../../lib/storefront';
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-const siteUrl = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://jb.example.com').replace(/\/$/, '');
+function hasFacetFilters(raw?: SearchParams): boolean {
+  if (!raw) return false;
+  return Object.keys(raw).some((key) => {
+    if (key === 'department') return false;
+    const val = raw[key];
+    return Array.isArray(val) ? val.some(Boolean) : Boolean(val);
+  });
+}
 
 export async function generateMetadata({ searchParams }: { searchParams?: SearchParams }): Promise<Metadata> {
   const query = parseDiscoveryQuery(searchParams ?? {});
   const department = query.department ? getDepartmentBySlug(query.department) : undefined;
-  const title = department ? department.name : 'Shop All';
+  const title = department ? department.name : 'Shop All Products';
   const description = department
-    ? `Shop ${department.name.toLowerCase()} at JB Mercantile — ${department.description}`
-    : 'Shop fashion, footwear and kitchen & home essentials at JB Mercantile.';
-  return {
+    ? `Shop ${department.name.toLowerCase()} at JB Mercantile in Kenya — ${department.description}`
+    : 'Shop fashion, footwear, kitchenware and everyday home essentials at JB Mercantile in Kenya with M-Pesa checkout.';
+  const path = department ? `/shop?department=${department.slug}` : '/shop';
+  return buildPageMetadata({
     title,
     description,
-    alternates: { canonical: department ? `${siteUrl}/shop?department=${department.slug}` : `${siteUrl}/shop` },
-  };
+    path,
+    noIndex: hasFacetFilters(searchParams),
+  });
 }
 
 export default async function ShopPage({ searchParams }: { searchParams?: SearchParams }) {
@@ -71,8 +86,29 @@ export default async function ShopPage({ searchParams }: { searchParams?: Search
     return `/shop${s ? `?${s}` : ''}` as Route;
   };
 
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: 'Home', path: '/' },
+    ...(department
+      ? [
+          { name: 'Shop', path: '/shop' },
+          { name: department.name, path: `/shop?department=${department.slug}` },
+        ]
+      : [{ name: 'Shop', path: '/shop' }]),
+  ]);
+
+  const collectionJsonLd = buildCollectionPageJsonLd({
+    name: department ? department.name : 'Shop All Products',
+    description: department
+      ? department.description
+      : 'Browse fashion, footwear, kitchenware and home essentials at JB Mercantile.',
+    path: department ? `/shop?department=${department.slug}` : '/shop',
+    products: items.map((item) => ({ slug: item.slug, name: item.name })),
+  });
+
   return (
     <main className="container page-shell">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(breadcrumbJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(collectionJsonLd) }} />
       <nav aria-label="Breadcrumb" className="breadcrumbs">
         <ol>
           <li><Link href="/">Home</Link></li>

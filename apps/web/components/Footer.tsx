@@ -8,8 +8,7 @@ import { getCollections } from '../lib/storefront';
 
 export async function Footer() {
   // Live collections; footer degrades to departments alone on API failure.
-  // Only routes that exist are linked — no invented legal, contact, or FAQ
-  // pages. The authoritative JB contact number is the business-provided
+  // The authoritative JB contact number is the business-provided
   // +254 741 298268, shared with the utility header via lib/business-contact.
   const collections = await getCollections().catch(() => []);
   return (
@@ -20,7 +19,7 @@ export async function Footer() {
             <JBLogo variant="compact" alt="JB Mercantile" height={30} />
           </p>
           <p className="site-footer__tagline">Fashion • Footwear • Kitchen &amp; Home</p>
-          <p>Everyday essentials designed for Kenya and delivered with care. Secure checkout with M-Pesa support.</p>
+          <p>Everyday essentials for Kenya with transparent KES pricing and verified M-Pesa checkout.</p>
           <p className="site-footer__contact">
             <JBIcon name="phone" size={14} />
             <span className="visually-hidden">Call JB Mercantile on </span>
@@ -31,12 +30,13 @@ export async function Footer() {
           <h4>Shop</h4>
           <ul>
             <li><Link href="/shop">All products</Link></li>
+            <li><Link href="/categories">All categories</Link></li>
             {departments.map((department) => (
               <li key={department.slug}>
                 <Link href={`/shop?department=${department.slug}`}>{department.name}</Link>
               </li>
             ))}
-            {collections.slice(0, 3).map((collection) => (
+            {collections.slice(0, 2).map((collection) => (
               <li key={collection.slug}>
                 <Link href={`/collections/${collection.slug}`}>{collection.name}</Link>
               </li>
@@ -46,18 +46,20 @@ export async function Footer() {
         <nav aria-label="Customer service">
           <h4>Customer service</h4>
           <ul>
+            <li><Link href="/faq">FAQ</Link></li>
+            <li><Link href="/contact">Contact us</Link></li>
+            <li><Link href="/shipping-policy">Shipping &amp; delivery</Link></li>
+            <li><Link href="/returns-policy">Returns &amp; refunds</Link></li>
             <li><Link href="/account/orders">Orders &amp; tracking</Link></li>
-            <li><Link href="/returns">Returns &amp; exchanges</Link></li>
-            <li><Link href="/search">Search products</Link></li>
-            <li><Link href="/checkout">Checkout</Link></li>
           </ul>
         </nav>
-        <nav aria-label="Account">
-          <h4>Account</h4>
+        <nav aria-label="About and account">
+          <h4>Company &amp; Account</h4>
           <ul>
+            <li><Link href="/about">About JB Mercantile</Link></li>
+            <li><Link href="/privacy-policy">Privacy policy</Link></li>
+            <li><Link href="/terms-and-conditions">Terms &amp; conditions</Link></li>
             <li><Link href="/account">My account</Link></li>
-            <li><Link href="/account/profile">Profile</Link></li>
-            <li><Link href="/wishlist">Wishlist</Link></li>
             <li><Link href="/cart">Cart</Link></li>
           </ul>
         </nav>
@@ -65,7 +67,7 @@ export async function Footer() {
       <div className="site-footer__bottom">
         <div className="container site-footer__bottom-inner">
           <span>© {new Date().getFullYear()} JB Mercantile. All rights reserved.</span>
-          <span>Kenya · Secure checkout · M-Pesa supported</span>
+          <span>Kenya · KES pricing · Verified M-Pesa checkout</span>
         </div>
       </div>
     </footer>

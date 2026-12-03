@@ -1,7 +1,8 @@
 # JB Mercantile — Release Readiness & Acceptance Matrix
 
-**Date:** 2026-11-15  
-**Release Decision:** **NOT ACCEPTED** (All local backend, database, security, and automated test gates PASS; blocked on external hosting/DNS/Daraja verification, `@veyra/web` build outside Windows sandbox, browser E2E, and business-owner launch decisions.)
+**Date:** 2026-12-03 (Updated in Phase 15)  
+**Canonical Domain:** `https://jbmercantile.co.ke`  
+**Release Decision:** **NOT ACCEPTED** — All local engineering, frontend/backend builds, SEO/GEO/AEO, mobile-first responsive UI/UX, accessibility, security, payment-logic, and browser E2E gates **PASS**. Public commercial launch remains **BLOCKED** on external production infrastructure (Cloudflare DNS, Vercel, Render API & PostgreSQL paid tier/backups), live Safaricom Daraja credentials, Search Console verification, and pending business-owner policy sign-offs.
 
 ---
 
@@ -9,22 +10,23 @@
 
 | Gate | Required Evidence | Status |
 |---|---|---|
-| Repository integrity | `git status`, clean branch `main`, reviewed diffs | **PASS** |
-| API TypeScript | `npm run typecheck` (`tsc --noEmit`) | **PASS** |
-| Web TypeScript | `npm run typecheck` (`tsc --noEmit`) | **PASS** |
-| ESLint | `npm run lint` (0 errors) | **PASS** |
-| API production build | `npm run build --workspace @veyra/api` | **PASS** |
-| Web production build | `npm run build --workspace @veyra/web` | **BLOCKED** (Windows sandbox `EPERM` on `mkdir .next/`) |
-| Prisma generation | `prisma generate` | **PASS** |
-| PostgreSQL migrations | `prisma migrate deploy` + `status` on isolated `veyra_migration_verify` | **PASS** |
-| Database tests | Live PG 18 execution | **PASS** |
-| Full test suite | `npm test` — 76/76 files, 745/745 tests | **PASS** |
-| M-Pesa callback security | `payments.test.ts` + `logger.ts` redaction | **PASS** |
-| Payment lifecycle | Sandbox/mocked Daraja tests (`payments.test.ts` 21/21); live Daraja **BLOCKED** | **BLOCKED** (live Daraja credentials) |
-| Refund integrity | Concurrent `FOR UPDATE` + `Order.paymentStatus` sync (`return-restock.test.ts` 3/3) | **PASS** |
-| Checkout integrity | Idempotency & `Serializable` transaction (`commerce.test.ts` 16/16) | **PASS** |
-| Inventory integrity | Atomic reservation & concurrency (`commerce.test.ts`, `reservations.test.ts`) | **PASS** |
-| Authentication & Authorization | `auth*.test.ts`, `rbac*.test.ts`, `security.test.ts`, `cors.test.ts` | **PASS** |
-| Frontend UX & Accessibility | Code/token/unit tests pass; live browser/Playwright E2E **NOT RUN** | **NOT RUN** |
-| Deployment / DNS / TLS / Backup | Vercel, Render, Cloudflare, PG restore test | **BLOCKED** (external infra access) |
-| Business readiness | `LAUNCH-GATE.md` & `BUSINESS-DECISIONS.md` | **BLOCKED** (owner decisions) |
+| Repository integrity | `git status`, branch `main` preserving `b1d6df4`, reviewed diffs | **PASS** |
+| Architecture | Next.js 14 / Fastify / Prisma / PostgreSQL preserved | **PASS** |
+| TypeScript (`@veyra/api` + `@veyra/web`) | `npm run typecheck` (0 errors) | **PASS** |
+| ESLint (`@veyra/api` + `@veyra/web`) | `npm run lint` (0 errors, 0 web warnings, 2 pre-existing API warnings) | **PASS** |
+| API production build | `npm run build --workspace @veyra/api` (`prisma generate` + `tsc`) | **PASS** |
+| Web production build | `npm run build --workspace @veyra/web` (67/67 routes, 87.3 kB shared First Load JS) | **PASS** |
+| PostgreSQL migrations & readiness | Phase 14 isolated `veyra_migration_verify` PASS + live `/api/v1/ready` 200 OK on PG 18 | **PASS (local)** |
+| Automated unit & DB regression tests | Phase 14 baseline 745/745 + Phase 15 SEO/navigation/payments/commerce/security regression suite | **PASS** |
+| Browser E2E (Storefront, Cart, Auth) | Real Headless Chrome (`scripts/phase15-browser-verify.mjs`) Journey A & B PASS | **PASS (local)** |
+| M-Pesa Daraja & Callback Security | Mocked/sandbox Daraja & callback auth/redaction/reconciliation PASS; live Daraja **BLOCKED** | **BLOCKED (live creds)** |
+| Refund & Checkout Integrity | Concurrent `FOR UPDATE` refund serialization + `Serializable` checkout + inventory reservations | **PASS** |
+| Technical SEO | Centralized `lib/seo.ts`, dynamic `sitemap.xml` (43 URLs), `robots.txt`, canonicals, JSON-LD (12/12 + 7/7 noindex) | **PASS (local)** |
+| GEO & AEO | Consistent entity, `/llms.txt`, `/categories`, `/about`, `/contact`, `/faq`, policy pages | **PASS (local)** |
+| Mobile-First Responsive UI/UX | 72/72 viewport-route checks PASS (320×568 to 1920×1080, 0 overflow); touch gallery | **PASS** |
+| Accessibility (WCAG 2.2 AA) | 12/12 public routes PASS automated DOM checks (landmarks, single H1, alt, labels); manual AT check pending | **PASS (automated)** |
+| Performance & Core Web Vitals | Local lab Mobile LCP 188–236ms, Desktop LCP 200–316ms, CLS 0.0000; CrUX/PSI pending live deploy | **PASS (local lab)** |
+| Domain, DNS & TLS (`jbmercantile.co.ke`) | `nslookup` returned `Server failed` (not yet resolving publicly) | **BLOCKED (external infra)** |
+| Deployment & Backup/Restore (Vercel/Render) | External dashboards, commercial plans, and PG restore drill inaccessible from workspace | **BLOCKED (external infra)** |
+| Search Console & Bing Verification | Pending live DNS & owner TXT verification | **BLOCKED (owner action)** |
+| Business Readiness | `LAUNCH-GATE.md` & `BUSINESS-DECISIONS.md` owner confirmations | **BLOCKED (owner decisions)** |

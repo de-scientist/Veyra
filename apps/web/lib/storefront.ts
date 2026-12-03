@@ -276,6 +276,22 @@ export async function getPublicProducts(pageSize = 48): Promise<Product[]> {
   return data.products.map(toProduct);
 }
 
+/**
+ * Paginates across all active public products for sitemap generation.
+ * Capped at 25 pages (1,200 products at pageSize=48) as a safety bound.
+ */
+export async function getAllPublicProducts(): Promise<Product[]> {
+  const pageSize = 48;
+  const first = await apiGet<DiscoveryResponse>(`/catalog/products?page=1&pageSize=${pageSize}`);
+  const all = first.products.map(toProduct);
+  const maxPages = Math.min(first.pagination.totalPages, 25);
+  for (let page = 2; page <= maxPages; page += 1) {
+    const next = await apiGet<DiscoveryResponse>(`/catalog/products?page=${page}&pageSize=${pageSize}`);
+    all.push(...next.products.map(toProduct));
+  }
+  return all;
+}
+
 export async function getFeaturedProducts(limit = 4): Promise<Product[]> {
   const data = await apiGet<DiscoveryResponse>(`/catalog/products?collection=featured&pageSize=${limit}`);
   return data.products.map(toProduct).slice(0, limit);

@@ -14,28 +14,33 @@ import { discountPercent, getDepartmentBySlug, productInStock } from '../../../l
 import { ratingSummary } from '../../../lib/product-card';
 import { discoverProducts, getCategoryBySlug, getProductBySlug } from '../../../lib/storefront';
 import { toJsonLd } from '../../../lib/json-ld';
-
-const siteUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://jb.example.com';
+import {
+  buildBreadcrumbJsonLd,
+  buildPageMetadata,
+  buildProductJsonLd,
+} from '../../../lib/seo';
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const product = await getProductBySlug(params.slug).catch(() => null);
-  if (!product) return { title: 'Product not found | JB Mercantile' };
-  return {
-    title: `${product.name} | JB Mercantile`,
-    description: product.shortDescription,
-    alternates: { canonical: `${siteUrl}/products/${product.slug}` },
-    openGraph: {
-      title: `${product.name} | JB Mercantile`,
-      description: product.shortDescription,
-      type: 'website',
-      images: product.images.slice(0, 1).map((url) => ({ url })),
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: `${product.name} | JB Mercantile`,
-      description: product.shortDescription,
-    },
-  };
+  if (!product) {
+    return buildPageMetadata({
+      title: 'Product not found',
+      description: 'The requested product could not be found on JB Mercantile.',
+      path: `/products/${params.slug}`,
+      noIndex: true,
+    });
+  }
+  const description =
+    product.shortDescription ||
+    product.description ||
+    `Shop ${product.name} at JB Mercantile in Kenya with M-Pesa checkout.`;
+  return buildPageMetadata({
+    title: product.name,
+    description,
+    path: `/products/${product.slug}`,
+    image: product.images[0] ?? null,
+    imageAlt: product.imageAlts?.[0] ?? product.name,
+  });
 }
 
 export default async function ProductPage({ params }: { params: { slug: string } }) {
@@ -66,34 +71,18 @@ export default async function ProductPage({ params }: { params: { slug: string }
         .then((result) => result.items.filter((item) => item.id !== product.id).slice(0, 4))
         .catch(() => []);
 
-  const productJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: product.name,
-    description: product.shortDescription,
-    image: product.images,
-    brand: { '@type': 'Brand', name: product.brand },
-    category: category?.name ?? department?.name,
-    offers: {
-      '@type': 'AggregateOffer',
-      priceCurrency: 'KES',
-      lowPrice: minPrice,
-      highPrice: prices.length ? Math.max(...prices) : product.price,
-      offerCount: product.variants.length,
-      availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-    },
-  };
+  const productJsonLd = buildProductJsonLd(product, {
+    categoryName: category?.name ?? null,
+    departmentName: department?.name ?? null,
+  });
 
-  const breadcrumbJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteUrl}/` },
-      { '@type': 'ListItem', position: 2, name: 'Shop', item: `${siteUrl}/shop` },
-      ...(department ? [{ '@type': 'ListItem', position: 3, name: department.name, item: `${siteUrl}/shop?department=${department.slug}` }] : []),
-      { '@type': 'ListItem', position: department ? 4 : 3, name: product.name, item: `${siteUrl}/products/${product.slug}` },
-    ],
-  };
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: 'Home', path: '/' },
+    { name: 'Shop', path: '/shop' },
+    ...(department ? [{ name: department.name, path: `/shop?department=${department.slug}` }] : []),
+    ...(category ? [{ name: category.name, path: `/categories/${category.slug}` }] : []),
+    { name: product.name, path: `/products/${product.slug}` },
+  ]);
 
   return (
     <main className="container page-shell product-page">
@@ -123,7 +112,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
       </nav>
 
       <div className="product-layout">
-        <ProductGallery images={product.images} productName={product.name} />
+        <ProductGallery images={product.images} imageAlts={product.imageAlts} productName={product.name} />
 
         <div className="product-summary">
           <p className="eyebrow">

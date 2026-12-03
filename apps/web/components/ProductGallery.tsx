@@ -1,16 +1,28 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
+import { JBIcon } from './JBIcons';
 import { ProductImage } from './ProductImage';
 
 /**
  * Product gallery: primary image (detail delivery preset), thumbnails,
- * ArrowLeft/ArrowRight keyboard navigation, loading + fallback states.
+ * touchscreen swipe + prev/next controls, ArrowLeft/ArrowRight keyboard
+ * navigation, per-image alt text, and loading/fallback states.
  */
-export function ProductGallery({ images, productName }: { images: string[]; productName: string }) {
+export function ProductGallery({
+  images,
+  imageAlts,
+  productName,
+}: {
+  images: string[];
+  imageAlts?: Array<string | null>;
+  productName: string;
+}) {
   const [selected, setSelected] = useState(0);
+  const touchX = useRef<number | null>(null);
   const current = images[selected] ?? images[0];
+  const currentAlt = imageAlts?.[selected]?.trim() || `${productName} — view ${selected + 1}`;
 
   const step = (delta: number) => {
     setSelected((prev) => (prev + delta + images.length) % images.length);
@@ -27,7 +39,7 @@ export function ProductGallery({ images, productName }: { images: string[]; prod
   }
 
   return (
-    <div>
+    <div className="product-gallery">
       <div
         className="product-gallery__main"
         role="region"
@@ -43,8 +55,43 @@ export function ProductGallery({ images, productName }: { images: string[]; prod
             step(1);
           }
         }}
+        onTouchStart={(event) => {
+          touchX.current = event.touches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(event) => {
+          if (touchX.current === null || images.length < 2) return;
+          const endX = event.changedTouches[0]?.clientX ?? touchX.current;
+          const delta = endX - touchX.current;
+          touchX.current = null;
+          if (Math.abs(delta) < 36) return;
+          if (delta < 0) step(1);
+          else step(-1);
+        }}
       >
-        <ProductImage key={current} src={current} alt={`${productName} — view ${selected + 1}`} eager preset="detail" />
+        <ProductImage key={current} src={current} alt={currentAlt} eager preset="detail" />
+        {images.length > 1 ? (
+          <>
+            <button
+              type="button"
+              className="product-gallery__nav product-gallery__nav--prev"
+              aria-label="Previous product image"
+              onClick={() => step(-1)}
+            >
+              <JBIcon name="chevron-left" size={18} />
+            </button>
+            <button
+              type="button"
+              className="product-gallery__nav product-gallery__nav--next"
+              aria-label="Next product image"
+              onClick={() => step(1)}
+            >
+              <JBIcon name="chevron-right" size={18} />
+            </button>
+            <span className="product-gallery__counter" aria-live="polite">
+              {selected + 1} / {images.length}
+            </span>
+          </>
+        ) : null}
       </div>
       {images.length > 1 ? (
         <div className="product-gallery__thumbs" role="group" aria-label="Product images">
@@ -57,7 +104,7 @@ export function ProductGallery({ images, productName }: { images: string[]; prod
               aria-label={`Show image ${index + 1} of ${images.length}`}
               onClick={() => setSelected(index)}
             >
-              <ProductImage src={image} alt="" width={144} height={180} />
+              <ProductImage src={image} alt="" width={144} height={180} sizes="96px" />
             </button>
           ))}
         </div>

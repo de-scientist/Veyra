@@ -18,6 +18,7 @@ import { JBAlert, CartSkeleton, JBButtonLoader, QuantityStepper } from './JBLoad
 import { JBConfirmDialog } from './ConfirmDialog';
 import { JBLogo } from './JBLogo';
 import { PriceDisplay } from './PriceDisplay';
+import { ProductImage } from './ProductImage';
 import { useToast } from './Toast';
 
 /**
@@ -158,7 +159,9 @@ export function CartPageClient() {
           {cart.items.map((item) => (
             <article key={item.id} className="cart-item" aria-label={`${item.product.name}, ${item.variant.name}`}>
               {item.product.image ? (
-                <img src={item.product.image} alt="" loading="lazy" />
+                <div className="cart-item__media">
+                  <ProductImage src={item.product.image} alt={item.product.name} width={160} height={200} sizes="112px" />
+                </div>
               ) : (
                 <div className="cart-item__placeholder">No image</div>
               )}

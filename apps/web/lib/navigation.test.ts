@@ -251,6 +251,14 @@ describe('storefront footer contract', () => {
     const hrefs = Array.from(footerSrc.matchAll(/href="([^"]+)"/g)).map((m) => m[1]);
     const known = new Set([
       '/shop',
+      '/categories',
+      '/about',
+      '/contact',
+      '/faq',
+      '/shipping-policy',
+      '/returns-policy',
+      '/privacy-policy',
+      '/terms-and-conditions',
       '/account/orders',
       '/returns',
       '/search',
@@ -269,13 +277,13 @@ describe('storefront footer contract', () => {
     }
   });
 
-  it('invents no legal, contact, newsletter, or social destinations', () => {
+  it('invents no unverified social or newsletter destinations', () => {
     // Href-scoped so code comments documenting the decision cannot trip it.
     const hrefs = Array.from(footerSrc.matchAll(/href="([^"]+)"/g)).map((m) => m[1]);
     // Only literal hrefs are checked here; the `tel:` destination comes from
     // the verified `JB_CONTACT_PHONE_TEL` constant (see business-contact tests).
     for (const href of hrefs.filter((h) => h.startsWith('/'))) {
-      expect(href.toLowerCase()).not.toMatch(/terms|privacy|faq|contact|about|facebook|twitter|instagram|newsletter/);
+      expect(href.toLowerCase()).not.toMatch(/facebook|twitter|instagram|tiktok|newsletter/);
     }
     expect(hrefs.some((h) => h.startsWith('http'))).toBe(false);
     expect(footerSrc).not.toContain('<form');

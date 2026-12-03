@@ -8,21 +8,26 @@ import { TrustStrip } from '../components/TrustStrip';
 import { departments } from '../lib/catalog';
 import { toJsonLd } from '../lib/json-ld';
 import {
+  BRAND_DEFAULT_DESCRIPTION,
+  BRAND_DESCRIPTOR,
+  BRAND_NAME,
+  buildPageMetadata,
+  canonicalUrl,
+} from '../lib/seo';
+import {
   getCollections,
   getFeaturedProducts,
   getNewArrivals,
   getProductsByDepartment,
 } from '../lib/storefront';
 
-const siteUrl = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://jb.example.com').replace(/\/$/, '');
-
 export async function generateMetadata(): Promise<Metadata> {
-  return {
-    title: 'JB Mercantile — Fashion • Footwear • Kitchen & Home',
-    description:
-      'Shop everyday fashion, footwear and kitchen & home essentials at JB Mercantile — secure checkout with M-Pesa payments.',
-    alternates: { canonical: `${siteUrl}/` },
-  };
+  return buildPageMetadata({
+    title: `${BRAND_NAME} — ${BRAND_DESCRIPTOR}`,
+    description: BRAND_DEFAULT_DESCRIPTION,
+    path: '/',
+    absoluteTitle: true,
+  });
 }
 
 export default async function HomePage() {
@@ -45,7 +50,7 @@ export default async function HomePage() {
           itemListElement: featuredProducts.map((product, index) => ({
             '@type': 'ListItem',
             position: index + 1,
-            url: `${siteUrl}/products/${product.slug}`,
+            url: canonicalUrl(`/products/${product.slug}`),
             name: product.name,
           })),
         }

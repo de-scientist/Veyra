@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { Metadata } from 'next';
 
 import { CartPageClient } from '../../components/CartPageClient';
@@ -9,7 +10,7 @@ export default function CartPage() {
     <main className="container page-shell">
       <nav aria-label="Breadcrumb" className="breadcrumbs">
         <ol>
-          <li><a href="/">Home</a></li>
+          <li><Link href="/">Home</Link></li>
           <li aria-hidden="true">/</li>
           <li aria-current="page">Cart</li>
         </ol>

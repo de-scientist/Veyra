@@ -6,6 +6,7 @@ import type { Route } from 'next';
 import { getAccountDashboard, type DashboardData, type AccountOrder, type OrderSummary } from '../../lib/shopping-api';
 import { JBLoading } from '../../components/JBLoading';
 import { PriceDisplay } from '../../components/PriceDisplay';
+import { ProductImage } from '../../components/ProductImage';
 import { StatusBadge } from '../../components/jb-ui';
 import { JBIcon, type JBIconName } from '../../components/JBIcons';
 
@@ -115,7 +116,9 @@ function WishlistSection({ wishlist }: { wishlist: DashboardData['wishlist'] }) 
         {wishlist.items.slice(0, 4).map((item) => (
           <Link key={item.productId} href={`/products/${item.product.slug}`} className="wishlist-item">
             {item.product.image ? (
-              <img src={item.product.image} alt="" />
+              <div className="wishlist-item__media">
+                <ProductImage src={item.product.image} alt={item.product.name} width={240} height={300} sizes="(max-width: 640px) 100vw, 220px" />
+              </div>
             ) : (
               <div className="cart-item__placeholder">No image</div>
             )}
