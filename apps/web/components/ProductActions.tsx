@@ -5,13 +5,26 @@ import { useMemo, useState } from 'react';
 
 import { addToCart, notifyCartUpdated } from '../lib/shopping-api';
 import { attributeDef, type ProductVariant } from '../lib/catalog';
+import { JB_CONTACT_PHONE_DISPLAY, JB_CONTACT_PHONE_TEL } from '../lib/business-contact';
 import { OptionButton, Swatch } from './AttributeControls';
+import { FallbackEnquiryDialog } from './FallbackEnquiryDialog';
 import { JBButtonLoader, QuantityStepper } from './JBLoading';
 import { PriceDisplay } from './PriceDisplay';
 import { useToast } from './Toast';
 import { WishlistButton } from './WishlistButton';
 
-type ProductActionsProps = { productId: string; productName: string; variants: ProductVariant[] };
+type ProductActionsProps = {
+  productId: string;
+  productName: string;
+  variants: ProductVariant[];
+  isFallback?: boolean;
+  fallbackMeta?: {
+    slug: string;
+    price: number;
+    productType?: string;
+    categoryName?: string | null;
+  };
+};
 
 /**
  * Schema-driven variant selection. Attribute groups render by control type
@@ -20,9 +33,16 @@ type ProductActionsProps = { productId: string; productName: string; variants: P
  * Buy Now reuses the existing cart + checkout architecture (add selected
  * items, then route to `/checkout`) — no separate immediate-checkout API.
  */
-export function ProductActions({ productId, productName, variants }: ProductActionsProps) {
+export function ProductActions({
+  productId,
+  productName,
+  variants,
+  isFallback = false,
+  fallbackMeta,
+}: ProductActionsProps) {
   const { notify } = useToast();
   const router = useRouter();
+  const [enquiryOpen, setEnquiryOpen] = useState(false);
 
   const groups = useMemo(() => {
     const order: string[] = [];
@@ -99,6 +119,44 @@ export function ProductActions({ productId, productName, variants }: ProductActi
       setError(reason instanceof Error ? reason.message : 'Unable to start checkout.');
       setBusy(null);
     }
+  }
+
+  if (isFallback) {
+    const previewPrice = fallbackMeta?.price ?? variants[0]?.price ?? 0;
+    return (
+      <div className="product-actions product-actions--fallback">
+        <div className="product-actions__selection" role="status">
+          <PriceDisplay price={previewPrice} />
+          <p className="muted-copy">
+            Ref {productId.toUpperCase()} · Catalogue preview — enquire for live stock and sizes
+          </p>
+        </div>
+        <div className="cta-row">
+          <button
+            type="button"
+            className="button"
+            onClick={() => setEnquiryOpen(true)}
+          >
+            Check availability &amp; enquire
+          </button>
+          <a href={JB_CONTACT_PHONE_TEL} className="button button--secondary">
+            Call {JB_CONTACT_PHONE_DISPLAY}
+          </a>
+        </div>
+        <FallbackEnquiryDialog
+          open={enquiryOpen}
+          onClose={() => setEnquiryOpen(false)}
+          product={{
+            id: productId,
+            name: productName,
+            slug: fallbackMeta?.slug ?? productId,
+            price: previewPrice,
+            productType: fallbackMeta?.productType,
+            categoryName: fallbackMeta?.categoryName,
+          }}
+        />
+      </div>
+    );
   }
 
   return (

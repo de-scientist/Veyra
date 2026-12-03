@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from 'react';
 
 import { quickAddVariant } from '../lib/product-card';
 import { PRODUCT_SUCCESS, toProductError } from '../lib/product-feedback';
-import type { Product } from '../lib/catalog';
+import { isFallbackProduct, type Product } from '../lib/catalog';
 import { addToCart, notifyCartUpdated } from '../lib/shopping-api';
+import { FallbackEnquiryDialog } from './FallbackEnquiryDialog';
 import { JBIcon } from './JBIcons';
 import { useToast } from './Toast';
 import { UIButton, uiButtonClasses } from './ui/button';
@@ -29,6 +30,7 @@ export function ProductCardActions({ product }: { product: Product }) {
   const { notifyCard } = useToast();
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState(false);
+  const [enquiryOpen, setEnquiryOpen] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -36,6 +38,32 @@ export function ProductCardActions({ product }: { product: Product }) {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, []);
+
+  if (isFallbackProduct(product)) {
+    return (
+      <>
+        <UIButton
+          type="button"
+          variant="secondary"
+          size="md"
+          className="product-card__action"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setEnquiryOpen(true);
+          }}
+          aria-label={`Check availability for ${product.name}`}
+        >
+          Check Availability
+        </UIButton>
+        <FallbackEnquiryDialog
+          open={enquiryOpen}
+          onClose={() => setEnquiryOpen(false)}
+          product={product}
+        />
+      </>
+    );
+  }
 
   const target = quickAddVariant(product);
   const inStock = product.variants.some((variant) => variant.inStock);

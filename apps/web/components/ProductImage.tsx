@@ -61,7 +61,7 @@ export function ProductImage({
         priority={eager}
         loading={eager ? undefined : 'lazy'}
         className={className}
-        style={loaded ? undefined : { visibility: 'hidden', position: 'absolute', inset: 0 }}
+        style={loaded ? undefined : { position: 'relative', zIndex: 1 }}
         onLoad={() => setLoaded(true)}
         onError={() => setFailed(true)}
       />

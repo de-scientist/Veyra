@@ -7,6 +7,8 @@
  * never from hard-coded clothing-only assumptions or static demo arrays.
  */
 
+import { DEPARTMENT_IMAGES } from './fallback-images';
+
 export type DepartmentSlug = 'fashion' | 'footwear' | 'kitchen-home';
 
 export type Department = {
@@ -49,6 +51,14 @@ export type ProductVariant = {
   availableQuantity?: number;
 };
 
+export type PriceResearchMeta = {
+  benchmarkRangeKes: string;
+  sources: string[];
+  researchDate: string;
+  confidence: 'high' | 'medium' | 'estimated';
+  notes?: string;
+};
+
 export type Product = {
   id: string;
   slug: string;
@@ -74,7 +84,23 @@ export type Product = {
   rating?: { average: number | null; count: number };
   /** Static product-level facts (material, care) — never guarantees/warranties. */
   specs?: Record<string, string>;
+  /** Provenance: 'backend' for live DB records, 'fallback' for local catalogue preview. */
+  source?: 'backend' | 'fallback';
+  /** Identifier for the local fallback catalogue version when source === 'fallback'. */
+  fallbackSourceId?: string;
+  /** Specific product type (e.g. 'Gum-Sole Terrace Sneakers', 'Bodycon Mini Dress'). */
+  productType?: string;
+  /** Subcategory label for finer merchandising & pricing transparency. */
+  subcategory?: string;
+  /** Visually established intended audience (e.g. 'Women', 'Unisex'). */
+  intendedAudience?: string;
+  /** Kenyan retail price research provenance for fallback items. */
+  priceResearch?: PriceResearchMeta;
 };
+
+export function isFallbackProduct(product: Pick<Product, 'source'>): boolean {
+  return product.source === 'fallback';
+}
 
 export type Collection = {
   slug: string;
@@ -92,21 +118,21 @@ export const departments: Department[] = [
     name: 'Fashion',
     tagline: 'Everyday clothing',
     description: 'Men, women and accessory staples — structured essentials built for daily wear.',
-    image: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=900&q=80',
+    image: DEPARTMENT_IMAGES.fashion,
   },
   {
     slug: 'footwear',
     name: 'Footwear',
     tagline: 'Shoes for every step',
     description: 'Sneakers, casual and formal footwear for men and women.',
-    image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=900&q=80',
+    image: DEPARTMENT_IMAGES.footwear,
   },
   {
     slug: 'kitchen-home',
     name: 'Kitchen & Home',
     tagline: 'Cook, serve, settle in',
     description: 'Kitchen appliances, cookware and home essentials for modern Kenyan homes.',
-    image: 'https://images.unsplash.com/photo-1585515320310-259814833e62?auto=format&fit=crop&w=900&q=80',
+    image: DEPARTMENT_IMAGES['kitchen-home'],
   },
 ];
 

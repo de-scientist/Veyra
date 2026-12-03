@@ -1,4 +1,4 @@
-import { discountPercent, productInStock, type Product, type ProductVariant } from './catalog';
+import { discountPercent, isFallbackProduct, productInStock, type Product, type ProductVariant } from './catalog';
 
 /**
  * Pure product-card helpers (framework-free, unit-testable).
@@ -15,6 +15,9 @@ export type CardBadge = 'sale' | 'out' | 'low' | 'new';
  * At most one badge — never a crowded stack.
  */
 export function cardBadge(product: Product): CardBadge | null {
+  if (isFallbackProduct(product)) {
+    return product.newArrival ? 'new' : null;
+  }
   if (!productInStock(product)) return 'out';
   if (discountPercent(product) !== null) return 'sale';
   if (lowStockQuantity(product) !== null) return 'low';
@@ -23,11 +26,13 @@ export function cardBadge(product: Product): CardBadge | null {
 }
 
 /**
- * Quick-add target: only single-variant, in-stock products may be added
- * straight from the card. Anything requiring configuration returns null
- * so the card renders "Choose Options" → PDP instead of guessing.
+ * Quick-add target: only single-variant, in-stock backend products may be added
+ * straight from the card. Fallback catalogue items and multi-variant products
+ * return null so fallback items never create fake orders and configurable items
+ * route to the PDP instead of guessing.
  */
 export function quickAddVariant(product: Product): ProductVariant | null {
+  if (isFallbackProduct(product)) return null;
   if (product.variants.length !== 1) return null;
   const [only] = product.variants;
   return only && only.inStock ? only : null;

@@ -23,6 +23,7 @@ import {
   colorHex,
   discountPercent,
   getDepartmentBySlug,
+  isFallbackProduct,
   productInStock,
   type Product,
 } from '../lib/catalog';
@@ -61,36 +62,48 @@ export function ProductCard({ product, eager = false }: { product: Product; eage
   // (e.g. featured + new arrivals), so the raw product id is unsafe here.
   const titleId = useId();
   const [primaryImage, hoverImage] = product.images;
+  const primaryAlt = product.imageAlts?.[0]?.trim() || product.name;
+  const fallback = isFallbackProduct(product);
   const badge = cardBadge(product);
-  const discount = discountPercent(product);
+  const discount = fallback ? null : discountPercent(product);
   const inStock = productInStock(product);
   // Category display name arrives resolved from live data; the department
   // pillar stays a static lookup.
   const categoryName = product.categoryName ?? product.category;
   const department = getDepartmentBySlug(product.department);
   const variantCount = product.variants.length;
-  const rating = ratingSummary(product);
-  const lowQty = lowStockQuantity(product);
+  const rating = fallback ? null : ratingSummary(product);
+  const lowQty = fallback ? null : lowStockQuantity(product);
   const colors = cardColors(product);
   const hint = variantHint(product);
   const productUrl = `/products/${product.slug}` as Route;
 
-  const stockText = !inStock
-    ? 'Out of stock'
-    : lowQty !== null
-      ? `Only ${lowQty} left`
-      : `In stock${variantCount > 1 ? ` · ${variantCount} options` : ''}`;
+  const stockText = fallback
+    ? 'Catalogue preview · Enquire'
+    : !inStock
+      ? 'Out of stock'
+      : lowQty !== null
+        ? `Only ${lowQty} left`
+        : `In stock${variantCount > 1 ? ` · ${variantCount} options` : ''}`;
+
+  const stockModifier = fallback
+    ? 'product-card__stock--preview'
+    : !inStock
+      ? 'product-card__stock--out'
+      : lowQty !== null
+        ? 'product-card__stock--low'
+        : 'product-card__stock--in';
 
   return (
     <UICard
       className={cn('product-card', 'flex h-full flex-col overflow-hidden')}
     >
       <article aria-labelledby={titleId} className="flex h-full flex-col">
-        <div className="product-card__media">
+        <div className={cn('product-card__media', `product-card__media--${product.department}`)}>
           <Link href={productUrl} aria-label={`View ${product.name}`} className="product-card__media-link" tabIndex={-1}>
             {primaryImage ? (
               <>
-                <ProductImage src={primaryImage} alt={product.name} eager={eager} />
+                <ProductImage src={primaryImage} alt={primaryAlt} eager={eager} />
                 {hoverImage && hoverImage !== primaryImage ? (
                   <span className="product-card__hover" aria-hidden="true">
                     <ProductImage src={hoverImage} alt="" />
@@ -98,7 +111,9 @@ export function ProductCard({ product, eager = false }: { product: Product; eage
                 ) : null}
               </>
             ) : (
-              <div className="product-card__placeholder">Image unavailable</div>
+              <div className="product-card__placeholder" role="img" aria-label={`${product.name} — JB Mercantile`}>
+                <span>JB Mercantile</span>
+              </div>
             )}
           </Link>
           {badge ? (
@@ -106,9 +121,11 @@ export function ProductCard({ product, eager = false }: { product: Product; eage
               {badgeLabel(badge, discount, lowQty)}
             </UIBadge>
           ) : null}
-          <div className="product-card__wishlist">
-            <WishlistButton productId={product.id} productName={product.name} />
-          </div>
+          {!fallback ? (
+            <div className="product-card__wishlist">
+              <WishlistButton productId={product.id} productName={product.name} />
+            </div>
+          ) : null}
         </div>
         <UICardBody className="product-card__body">
           <p className="product-card__meta">
@@ -138,8 +155,12 @@ export function ProductCard({ product, eager = false }: { product: Product; eage
               <span className="visually-hidden">Available in {colors.join(', ')}</span>
             </p>
           ) : null}
-          <PriceDisplay price={product.price} compareAtPrice={product.compareAtPrice} className="product-card__price" />
-          <span className={`product-card__stock ${!inStock ? 'product-card__stock--out' : lowQty !== null ? 'product-card__stock--low' : 'product-card__stock--in'}`}>
+          <PriceDisplay
+            price={product.price}
+            compareAtPrice={fallback ? undefined : product.compareAtPrice}
+            className="product-card__price"
+          />
+          <span className={`product-card__stock ${stockModifier}`}>
             {stockText}
           </span>
           {hint ? <span className="product-card__hint">{hint}</span> : null}

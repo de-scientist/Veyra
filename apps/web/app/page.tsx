@@ -71,8 +71,14 @@ export default async function HomePage() {
         <div className="dept-grid">
           {departments.map((department) => (
             <Link key={department.slug} href={`/shop?department=${department.slug}`} className="dept-card">
-              <span className="dept-card__media">
-                <Image src={department.image} alt="" width={640} height={360} />
+              <span className={`dept-card__media dept-card__media--${department.slug}`}>
+                <Image
+                  src={department.image}
+                  alt={`${department.name} — ${department.tagline}`}
+                  width={640}
+                  height={360}
+                  sizes="(max-width: 900px) 100vw, 33vw"
+                />
               </span>
               <span className="dept-card__body">
                 <h3>{department.name}</h3>

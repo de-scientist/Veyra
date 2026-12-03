@@ -10,7 +10,7 @@ import { ProductRating } from '../../../components/ProductRating';
 import { ProductTabs } from '../../../components/ProductTabs';
 import { TrustStrip } from '../../../components/TrustStrip';
 import { StatusBadge } from '../../../components/jb-ui';
-import { discountPercent, getDepartmentBySlug, productInStock } from '../../../lib/catalog';
+import { discountPercent, getDepartmentBySlug, isFallbackProduct, productInStock } from '../../../lib/catalog';
 import { ratingSummary } from '../../../lib/product-card';
 import { discoverProducts, getCategoryBySlug, getProductBySlug } from '../../../lib/storefront';
 import { toJsonLd } from '../../../lib/json-ld';
@@ -49,12 +49,13 @@ export default async function ProductPage({ params }: { params: { slug: string }
 
   const category = await getCategoryBySlug(product.category).catch(() => undefined);
   const department = getDepartmentBySlug(product.department);
+  const fallback = isFallbackProduct(product);
   const inStock = productInStock(product);
   const prices = product.variants.map((v) => v.price);
   const minPrice = prices.length ? Math.min(...prices) : product.price;
   const hasPriceRange = prices.length ? Math.max(...prices) !== minPrice : false;
-  const discount = discountPercent(product);
-  const rating = ratingSummary(product);
+  const discount = fallback ? null : discountPercent(product);
+  const rating = fallback ? null : ratingSummary(product);
   const firstSku = product.variants.length === 1 ? product.variants[0].sku : null;
 
   // Related: same category first, then department; never the product itself.
@@ -138,7 +139,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
             {discount !== null ? <span className="badge badge--current">Save {discount}%</span> : null}
           </p>
           <p>
-            <StatusBadge status={inStock ? 'IN STOCK' : 'OUT OF STOCK'} />
+            <StatusBadge status={fallback ? 'CATALOGUE PREVIEW' : inStock ? 'IN STOCK' : 'OUT OF STOCK'} />
           </p>
           {product.shortDescription && product.shortDescription !== product.description ? (
             <ul className="product-summary__highlights">
@@ -147,7 +148,22 @@ export default async function ProductPage({ params }: { params: { slug: string }
           ) : null}
           <p className="product-summary__description">{product.description}</p>
 
-          <ProductActions productId={product.id} productName={product.name} variants={product.variants} />
+          <ProductActions
+            productId={product.id}
+            productName={product.name}
+            variants={product.variants}
+            isFallback={fallback}
+            fallbackMeta={
+              fallback
+                ? {
+                    slug: product.slug,
+                    price: product.price,
+                    productType: product.productType,
+                    categoryName: product.categoryName,
+                  }
+                : undefined
+            }
+          />
 
           <div className="delivery-panel" aria-label="Delivery and payment information">
             <h2>Delivery &amp; payment</h2>

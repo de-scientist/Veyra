@@ -1,10 +1,17 @@
 /**
- * Database-backed storefront data layer (Phase E).
- * Server-only: fetches the public catalogue API and adapts rows to the
- * `lib/catalog.ts` shapes the UI already renders, so pages, cards, filters
- * and product UX required no rewrite — only this data source changed.
- * Departments remain static brand pillars; everything else is live data
- * (ISR-cached for 60s).
+ * Backend-first storefront data layer with automatic local fallback catalogue.
+ *
+ * Retrieval contract:
+ * - State A (Backend returns valid products): Always display backend products,
+ *   backend prices, and valid backend images. Never mix fallback products into
+ *   a populated backend catalogue and never apply fallback prices to backend items.
+ * - State B (Backend returns an empty catalogue): Automatically serve the
+ *   locally curated fallback catalogue (`lib/fallback-catalogue.ts`).
+ * - State C (Backend unavailable / timeout / HTTP error): Automatically serve
+ *   the fallback catalogue without crashing or exposing raw errors. A short
+ *   failure cooldown prevents uncontrolled retry storms during a page render.
+ * - State D (Backend returns malformed/unusable data): Validate every response
+ *   shape at runtime; fall back cleanly when no usable backend products remain.
  */
 
 import {
@@ -19,9 +26,20 @@ import {
   type Product,
   type ProductVariant,
 } from './catalog';
+import {
+  FALLBACK_CATEGORIES,
+  FALLBACK_COLLECTIONS,
+  FALLBACK_PRODUCTS,
+  discoverFallbackProducts,
+  getFallbackProductBySlug,
+  getFallbackSuggestions,
+} from './fallback-catalogue';
+import { sanitizeProductImages } from './fallback-images';
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 const REVALIDATE_SECONDS = 60;
+const REQUEST_TIMEOUT_MS = 5000;
+const BACKEND_COOLDOWN_MS = 15_000;
 
 type ApiCategoryNode = {
   id: string;
@@ -81,16 +99,149 @@ type DiscoveryResponse = {
 
 export type Suggestion = { type: 'product' | 'category' | 'collection'; label: string; href: string };
 
+/* ---------------- Runtime validation (State D protection) ---------------- */
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isValidApiVariant(value: unknown): value is ApiVariant {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.id === 'string' &&
+    value.id.trim().length > 0 &&
+    typeof value.sku === 'string' &&
+    typeof value.price === 'number' &&
+    Number.isFinite(value.price) &&
+    value.price >= 0 &&
+    typeof value.inStock === 'boolean' &&
+    isRecord(value.attributes)
+  );
+}
+
+function isValidApiProduct(value: unknown): value is ApiProduct {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.id === 'string' &&
+    value.id.trim().length > 0 &&
+    typeof value.slug === 'string' &&
+    value.slug.trim().length > 0 &&
+    typeof value.name === 'string' &&
+    value.name.trim().length > 0 &&
+    typeof value.price === 'number' &&
+    Number.isFinite(value.price) &&
+    value.price >= 0 &&
+    Array.isArray(value.images) &&
+    Array.isArray(value.variants)
+  );
+}
+
+function isValidDiscoveryResponse(value: unknown): value is DiscoveryResponse {
+  if (!isRecord(value)) return false;
+  if (!Array.isArray(value.products)) return false;
+  if (!isRecord(value.pagination)) return false;
+  return (
+    typeof value.pagination.page === 'number' &&
+    typeof value.pagination.totalPages === 'number' &&
+    typeof value.pagination.total === 'number'
+  );
+}
+
+function isValidCategoryNode(value: unknown): value is ApiCategoryNode {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.slug === 'string' &&
+    typeof value.name === 'string' &&
+    Array.isArray(value.children)
+  );
+}
+
+function isValidCollectionRow(value: unknown): value is ApiCollection {
+  if (!isRecord(value)) return false;
+  return typeof value.slug === 'string' && typeof value.name === 'string';
+}
+
+/* ---------------- Runtime memos & cooldowns ---------------- */
+
+let categoryCache: { at: number; tree: ApiCategoryNode[] } | null = null;
+let backendUnavailableUntil = 0;
+let backendPopulatedMemo: { at: number; populated: boolean } | null = null;
+
+/** Test helper: clears in-process memoization and failure cooldowns. */
+export function resetStorefrontRuntimeCaches(): void {
+  categoryCache = null;
+  backendUnavailableUntil = 0;
+  backendPopulatedMemo = null;
+}
+
+function logBackendFallback(context: string, reason: unknown): void {
+  if (process.env.NODE_ENV === 'test') return;
+  const message = reason instanceof Error ? reason.message : String(reason);
+  console.warn(`[JB Storefront] Using local fallback catalogue (${context}): ${message}`);
+}
+
 async function apiGet<T>(path: string): Promise<T> {
-  const response = await fetch(`${apiBase}/api/v1${path}`, { next: { revalidate: REVALIDATE_SECONDS } });
-  if (!response.ok) {
-    const error = new Error(`Storefront request failed: ${path}`) as Error & { status?: number };
-    error.status = response.status;
+  if (Date.now() < backendUnavailableUntil) {
+    const error = new Error(`Backend cooldown active for ${path}`) as Error & { status?: number };
+    error.status = 503;
     throw error;
   }
-  const body = (await response.json()) as { data: T };
-  return body.data;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${apiBase}/api/v1${path}`, {
+      next: { revalidate: REVALIDATE_SECONDS },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      if (response.status >= 500) {
+        backendUnavailableUntil = Date.now() + BACKEND_COOLDOWN_MS;
+      }
+      const error = new Error(`Storefront request failed (${response.status}): ${path}`) as Error & { status?: number };
+      error.status = response.status;
+      throw error;
+    }
+    const body = (await response.json()) as unknown;
+    if (!isRecord(body) || !('data' in body)) {
+      throw new Error(`Malformed storefront response envelope for ${path}`);
+    }
+    return body.data as T;
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    if (status !== 404 && status !== 400) {
+      backendUnavailableUntil = Date.now() + BACKEND_COOLDOWN_MS;
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
+
+/**
+ * Checks whether the live backend currently holds at least one usable product.
+ * Prevents mixing fallback items into a populated backend store when a user's
+ * specific search or filter legitimately returns zero matches.
+ */
+async function isBackendCataloguePopulated(): Promise<boolean> {
+  if (Date.now() < backendUnavailableUntil) return false;
+  if (backendPopulatedMemo && Date.now() - backendPopulatedMemo.at < 30_000) {
+    return backendPopulatedMemo.populated;
+  }
+  try {
+    const probe = await apiGet<unknown>('/catalog/products?pageSize=1');
+    const populated =
+      isValidDiscoveryResponse(probe) &&
+      probe.pagination.total > 0 &&
+      probe.products.some(isValidApiProduct);
+    backendPopulatedMemo = { at: Date.now(), populated };
+    return populated;
+  } catch {
+    backendPopulatedMemo = { at: Date.now(), populated: false };
+    return false;
+  }
+}
+
+/* ---------------- Adapters ---------------- */
 
 function toProductVariant(variant: ApiVariant): ProductVariant {
   return {
@@ -106,37 +257,47 @@ function toProductVariant(variant: ApiVariant): ProductVariant {
 }
 
 function toProduct(row: ApiProduct): Product {
-  const firstAttributes = row.variants[0]?.attributes ?? {};
+  const validVariants = row.variants.filter(isValidApiVariant);
+  const firstAttributes = validVariants[0]?.attributes ?? {};
   const specs: Record<string, string> = {};
   for (const [key, value] of Object.entries(firstAttributes)) {
     if (key !== 'Brand') specs[key] = value;
   }
+  const { images, imageAlts } = sanitizeProductImages(
+    row.images.map((image) => (isRecord(image) && typeof image.url === 'string' ? image.url : null)),
+    row.images.map((image) => (isRecord(image) && typeof image.altText === 'string' ? image.altText : null)),
+  );
   return {
     id: row.id,
     slug: row.slug,
     name: row.name,
-    shortDescription: row.shortDescription,
-    description: row.description ?? row.shortDescription,
+    shortDescription: typeof row.shortDescription === 'string' ? row.shortDescription : '',
+    description: row.description ?? row.shortDescription ?? '',
     department: (departments.some((d) => d.slug === row.department) ? row.department : 'fashion') as DepartmentSlug,
     category: row.category?.slug ?? 'uncategorized',
     categoryName: row.category?.name ?? null,
     brand: row.brand ?? 'JB Mercantile',
-    featured: row.featured,
-    newArrival: row.newArrival,
+    featured: Boolean(row.featured),
+    newArrival: Boolean(row.newArrival),
     status: 'ACTIVE',
     price: row.price,
     compareAtPrice: row.compareAtPrice ?? undefined,
-    images: row.images.map((image) => image.url),
-    imageAlts: row.images.map((image) => image.altText),
-    variants: row.variants.map(toProductVariant),
-    createdAt: typeof row.createdAt === 'string' ? row.createdAt : new Date(row.createdAt).toISOString(),
-    rating: row.rating,
+    images,
+    imageAlts,
+    variants: validVariants.map(toProductVariant),
+    createdAt: typeof row.createdAt === 'string' ? row.createdAt : new Date().toISOString(),
+    rating: isRecord(row.rating)
+      ? {
+          average: typeof row.rating.average === 'number' ? row.rating.average : null,
+          count: typeof row.rating.count === 'number' ? row.rating.count : 0,
+        }
+      : undefined,
     specs,
+    source: 'backend',
   };
 }
 
 function toFacet(facet: DiscoveryResponse['facets'][number]): Facet {
-  // Presentation control mapping stays in catalog.ATTRIBUTE_REGISTRY.
   return { attribute: facet.attribute, control: attributeDef(facet.attribute).control, values: facet.values };
 }
 
@@ -155,28 +316,29 @@ function flattenCategories(nodes: ApiCategoryNode[], pillar: string, parentSlug?
   return out;
 }
 
-let categoryCache: { at: number; tree: ApiCategoryNode[] } | null = null;
-
-async function categoryTree(): Promise<ApiCategoryNode[]> {
-  // In-request + short-lived process memo: pages fetch categories several
-  // times per render; the underlying fetch is ISR-cached regardless.
+async function categoryTree(): Promise<ApiCategoryNode[] | null> {
   if (categoryCache && Date.now() - categoryCache.at < 30_000) return categoryCache.tree;
-  const tree = await apiGet<ApiCategoryNode[]>('/catalog/categories');
-  categoryCache = { at: Date.now(), tree };
-  return tree;
+  try {
+    const raw = await apiGet<unknown>('/catalog/categories');
+    if (!Array.isArray(raw) || !raw.every(isValidCategoryNode)) {
+      throw new Error('Malformed category tree');
+    }
+    if (raw.length === 0) return null;
+    categoryCache = { at: Date.now(), tree: raw };
+    return raw;
+  } catch (error) {
+    logBackendFallback('categories', error);
+    return null;
+  }
 }
 
-function pillarOf(tree: ApiCategoryNode[], slug: string): string | null {
-  for (const node of tree) {
-    if (node.slug === slug) return node.slug;
-    const childPillars = node.children.map((child) => pillarOf([child], slug)).filter(Boolean);
-    if (childPillars.length) return node.slug;
-  }
-  return null;
-}
+/* ---------------- Categories & Collections ---------------- */
 
 export async function getCategories(): Promise<Category[]> {
   const tree = await categoryTree();
+  if (!tree) return FALLBACK_CATEGORIES;
+  const populated = await isBackendCataloguePopulated();
+  if (!populated) return FALLBACK_CATEGORIES;
   const flat: Category[] = [];
   for (const pillar of tree) {
     flat.push({
@@ -187,14 +349,12 @@ export async function getCategories(): Promise<Category[]> {
     });
     flat.push(...flattenCategories(pillar.children, pillar.slug, pillar.slug));
   }
-  return flat;
+  return flat.length > 0 ? flat : FALLBACK_CATEGORIES;
 }
 
 export async function getCategoryBySlug(slug: string): Promise<Category | undefined> {
-  const tree = await categoryTree();
-  const pillar = pillarOf(tree, slug);
-  if (!pillar) return undefined;
-  return (await getCategories()).find((category) => category.slug === slug);
+  const categories = await getCategories();
+  return categories.find((category) => category.slug === slug);
 }
 
 export async function getSubcategories(slug: string): Promise<Category[]> {
@@ -202,26 +362,36 @@ export async function getSubcategories(slug: string): Promise<Category[]> {
 }
 
 export async function getDepartmentCategories(slug: DepartmentSlug): Promise<Category[]> {
-  const tree = await categoryTree();
-  const pillar = tree.find((node) => node.slug === slug);
-  if (!pillar) return [];
-  return flattenCategories(pillar.children, pillar.slug, pillar.slug).filter((category) => category.parentSlug === slug);
+  return (await getCategories()).filter((category) => category.parentSlug === slug);
 }
 
 export async function getCollections(): Promise<Collection[]> {
-  const rows = await apiGet<ApiCollection[]>('/catalog/collections');
-  return rows.map((row) => ({
-    slug: row.slug,
-    name: row.name,
-    description: row.description ?? '',
-    image: row.coverImage,
-    productIds: [],
-  }));
+  try {
+    const populated = await isBackendCataloguePopulated();
+    if (!populated) return FALLBACK_COLLECTIONS;
+    const raw = await apiGet<unknown>('/catalog/collections');
+    if (!Array.isArray(raw) || !raw.every(isValidCollectionRow)) {
+      throw new Error('Malformed collections response');
+    }
+    if (raw.length === 0) return FALLBACK_COLLECTIONS;
+    return raw.map((row) => ({
+      slug: row.slug,
+      name: row.name,
+      description: row.description ?? '',
+      image: row.coverImage,
+      productIds: [],
+    }));
+  } catch (error) {
+    logBackendFallback('collections', error);
+    return FALLBACK_COLLECTIONS;
+  }
 }
 
 export async function getCollectionBySlug(slug: string): Promise<Collection | undefined> {
   return (await getCollections()).find((collection) => collection.slug === slug);
 }
+
+/* ---------------- Discovery & Product Queries ---------------- */
 
 function discoveryParams(query: DiscoveryQuery, extra?: Record<string, string | number>): string {
   const params = new URLSearchParams();
@@ -244,6 +414,19 @@ function discoveryParams(query: DiscoveryQuery, extra?: Record<string, string | 
   return s ? `?${s}` : '';
 }
 
+function isUnfilteredDiscovery(query: DiscoveryQuery, opts?: { maxPrice?: number | null }): boolean {
+  const hasAttrs = Boolean(query.attrs && Object.values(query.attrs).some((v) => v.length > 0));
+  return (
+    !query.department &&
+    !query.category &&
+    !query.collection &&
+    !query.q?.trim() &&
+    !hasAttrs &&
+    !query.inStockOnly &&
+    opts?.maxPrice == null
+  );
+}
+
 export type DiscoveryResult = {
   items: Product[];
   facets: Facet[];
@@ -251,6 +434,7 @@ export type DiscoveryResult = {
   page: number;
   totalPages: number;
   total: number;
+  source?: 'backend' | 'fallback';
 };
 
 export async function discoverProducts(
@@ -260,20 +444,63 @@ export async function discoverProducts(
   const extra: Record<string, string | number> = {};
   if (opts?.maxPrice != null) extra.maxPrice = opts.maxPrice;
   if (opts?.pageSize) extra.pageSize = opts.pageSize;
-  const data = await apiGet<DiscoveryResponse>(`/catalog/products${discoveryParams(query, extra)}`);
-  return {
-    items: data.products.map(toProduct),
-    facets: data.facets.map(toFacet),
-    priceBuckets: data.priceBuckets,
-    page: data.pagination.page,
-    totalPages: data.pagination.totalPages,
-    total: data.pagination.total,
-  };
+
+  try {
+    const raw = await apiGet<unknown>(`/catalog/products${discoveryParams(query, extra)}`);
+    if (!isValidDiscoveryResponse(raw)) {
+      throw new Error('Malformed discovery payload');
+    }
+    const validProducts = raw.products.filter(isValidApiProduct).map(toProduct);
+
+    // State A: Backend returned usable products.
+    if (validProducts.length > 0) {
+      backendPopulatedMemo = { at: Date.now(), populated: true };
+      return {
+        items: validProducts,
+        facets: Array.isArray(raw.facets) ? raw.facets.map(toFacet) : [],
+        priceBuckets: Array.isArray(raw.priceBuckets) ? raw.priceBuckets : [],
+        page: raw.pagination.page,
+        totalPages: raw.pagination.totalPages,
+        total: raw.pagination.total,
+        source: 'backend',
+      };
+    }
+
+    // State D: Backend returned product rows but none passed validation.
+    if (raw.products.length > 0 && validProducts.length === 0) {
+      throw new Error('Backend returned products that failed schema validation');
+    }
+
+    // State B: Backend returned 0 products. Check whether the backend store
+    // itself is empty vs. a legitimate 0-match filter on a populated store.
+    if (isUnfilteredDiscovery(query, opts)) {
+      backendPopulatedMemo = { at: Date.now(), populated: false };
+      return { ...discoverFallbackProducts(query, opts), source: 'fallback' };
+    }
+
+    const populated = await isBackendCataloguePopulated();
+    if (populated) {
+      return {
+        items: [],
+        facets: Array.isArray(raw.facets) ? raw.facets.map(toFacet) : [],
+        priceBuckets: Array.isArray(raw.priceBuckets) ? raw.priceBuckets : [],
+        page: raw.pagination.page,
+        totalPages: raw.pagination.totalPages,
+        total: raw.pagination.total,
+        source: 'backend',
+      };
+    }
+
+    return { ...discoverFallbackProducts(query, opts), source: 'fallback' };
+  } catch (error) {
+    logBackendFallback('discoverProducts', error);
+    return { ...discoverFallbackProducts(query, opts), source: 'fallback' };
+  }
 }
 
 export async function getPublicProducts(pageSize = 48): Promise<Product[]> {
-  const data = await apiGet<DiscoveryResponse>(`/catalog/products?pageSize=${pageSize}`);
-  return data.products.map(toProduct);
+  const result = await discoverProducts({}, { pageSize });
+  return result.items;
 }
 
 /**
@@ -282,57 +509,79 @@ export async function getPublicProducts(pageSize = 48): Promise<Product[]> {
  */
 export async function getAllPublicProducts(): Promise<Product[]> {
   const pageSize = 48;
-  const first = await apiGet<DiscoveryResponse>(`/catalog/products?page=1&pageSize=${pageSize}`);
-  const all = first.products.map(toProduct);
-  const maxPages = Math.min(first.pagination.totalPages, 25);
+  const first = await discoverProducts({ page: 1 }, { pageSize });
+  if (first.source === 'fallback') return FALLBACK_PRODUCTS;
+  const all = [...first.items];
+  const maxPages = Math.min(first.totalPages, 25);
   for (let page = 2; page <= maxPages; page += 1) {
-    const next = await apiGet<DiscoveryResponse>(`/catalog/products?page=${page}&pageSize=${pageSize}`);
-    all.push(...next.products.map(toProduct));
+    const next = await discoverProducts({ page }, { pageSize });
+    if (next.source === 'fallback') break;
+    all.push(...next.items);
   }
   return all;
 }
 
-export async function getFeaturedProducts(limit = 4): Promise<Product[]> {
-  const data = await apiGet<DiscoveryResponse>(`/catalog/products?collection=featured&pageSize=${limit}`);
-  return data.products.map(toProduct).slice(0, limit);
+export async function getFeaturedProducts(limit = 8): Promise<Product[]> {
+  const result = await discoverProducts({ collection: 'featured' }, { pageSize: limit });
+  if (result.items.length > 0) return result.items.slice(0, limit);
+  const all = await discoverProducts({}, { pageSize: limit });
+  return all.items.slice(0, limit);
 }
 
-export async function getNewArrivals(limit = 4): Promise<Product[]> {
-  const data = await apiGet<DiscoveryResponse>(`/catalog/products?sort=newest&pageSize=${limit}`);
-  return data.products.map(toProduct).slice(0, limit);
+export async function getNewArrivals(limit = 8): Promise<Product[]> {
+  const result = await discoverProducts({ sort: 'newest' }, { pageSize: limit });
+  return result.items.slice(0, limit);
 }
 
-export async function getProductsByDepartment(department: DepartmentSlug, limit = 4): Promise<Product[]> {
-  const data = await apiGet<DiscoveryResponse>(`/catalog/products?category=${department}&pageSize=${limit}`);
-  return data.products.map(toProduct).slice(0, limit);
+export async function getProductsByDepartment(department: DepartmentSlug, limit = 8): Promise<Product[]> {
+  const result = await discoverProducts({ department }, { pageSize: limit });
+  return result.items.slice(0, limit);
 }
 
 export async function getProductsByCategory(slug: string, limit = 48): Promise<Product[]> {
-  const data = await apiGet<DiscoveryResponse>(`/catalog/products?category=${slug}&pageSize=${limit}`);
-  return data.products.map(toProduct);
+  const result = await discoverProducts({ category: slug }, { pageSize: limit });
+  return result.items;
 }
 
 export async function getProductsByCollection(slug: string, sort?: string): Promise<Product[]> {
-  const sortParam = sort && sort !== 'featured' ? `&sort=${sort}` : '';
-  const data = await apiGet<DiscoveryResponse>(`/catalog/products?collection=${slug}&pageSize=48${sortParam}`);
-  return data.products.map(toProduct);
+  const validSort =
+    sort === 'price-asc' || sort === 'price-desc' || sort === 'name' || sort === 'newest' ? sort : 'featured';
+  const result = await discoverProducts({ collection: slug, sort: validSort }, { pageSize: 48 });
+  return result.items;
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {
   try {
-    return toProduct(await apiGet<ApiProduct>(`/catalog/products/${encodeURIComponent(slug)}`));
+    const raw = await apiGet<unknown>(`/catalog/products/${encodeURIComponent(slug)}`);
+    if (!isValidApiProduct(raw)) {
+      throw new Error(`Malformed product payload for slug ${slug}`);
+    }
+    return toProduct(raw);
   } catch (error) {
-    if ((error as { status?: number }).status === 404) return null;
-    throw error;
+    const status = (error as { status?: number }).status;
+    if (status === 404) {
+      // Only resolve from fallback when the backend catalogue is empty or unavailable.
+      const populated = await isBackendCataloguePopulated();
+      if (populated) return null;
+      return getFallbackProductBySlug(slug);
+    }
+    logBackendFallback(`product:${slug}`, error);
+    return getFallbackProductBySlug(slug);
   }
 }
 
 export async function getSearchSuggestions(query: string): Promise<Suggestion[]> {
   if (query.trim().length < 2) return [];
   try {
-    return await apiGet<Suggestion[]>(`/catalog/suggest?q=${encodeURIComponent(query.trim())}`);
+    const raw = await apiGet<unknown>(`/catalog/suggest?q=${encodeURIComponent(query.trim())}`);
+    if (Array.isArray(raw) && raw.length > 0) {
+      return raw as Suggestion[];
+    }
+    const populated = await isBackendCataloguePopulated();
+    if (populated) return [];
+    return getFallbackSuggestions(query);
   } catch {
-    return [];
+    return getFallbackSuggestions(query);
   }
 }
 

@@ -1,4 +1,5 @@
 import { departments } from './catalog';
+import { DEPARTMENT_IMAGE_ALTS } from './fallback-images';
 
 /**
  * JB Mercantile hero carousel slides (presentation config only).
@@ -29,7 +30,7 @@ export const HERO_SLIDES: HeroSlide[] = [
     title: 'Refresh Your Wardrobe',
     description: 'Discover modern fashion pieces for everyday style.',
     image: departmentImage('fashion'),
-    imageAlt: 'Everyday fashion clothing rail',
+    imageAlt: DEPARTMENT_IMAGE_ALTS.fashion,
     href: '/shop?department=fashion',
     ctaLabel: 'Shop Fashion',
   },
@@ -39,7 +40,7 @@ export const HERO_SLIDES: HeroSlide[] = [
     title: 'Step Into Your Style',
     description: 'Explore footwear designed for everyday movement.',
     image: departmentImage('footwear'),
-    imageAlt: 'Pair of sneakers',
+    imageAlt: DEPARTMENT_IMAGE_ALTS.footwear,
     href: '/shop?department=footwear',
     ctaLabel: 'Shop Footwear',
   },
@@ -49,7 +50,7 @@ export const HERO_SLIDES: HeroSlide[] = [
     title: 'Upgrade Your Kitchen',
     description: 'Practical appliances for modern living.',
     image: departmentImage('kitchen-home'),
-    imageAlt: 'Modern kitchen interior',
+    imageAlt: DEPARTMENT_IMAGE_ALTS['kitchen-home'],
     href: '/shop?department=kitchen-home',
     ctaLabel: 'Shop Kitchen & Home',
   },

@@ -4,12 +4,10 @@ const nextConfig = {
   experimental: {
     typedRoutes: true,
   },
-  // Static demo storefront imagery lives on Unsplash (see lib/storefront-data.ts).
-  // Phase C: Cloudinary delivery host added for provider-hosted media.
-  // Hostname-only (no wildcards); Unsplash pattern preserved for legacy assets.
+  // Storefront fallback imagery is served locally from apps/web/public/.
+  // Cloudinary delivery host supports backend provider-hosted media (hostname-only).
   images: {
     remotePatterns: [
-      { protocol: 'https', hostname: 'images.unsplash.com' },
       { protocol: 'https', hostname: 'res.cloudinary.com' },
     ],
   },
