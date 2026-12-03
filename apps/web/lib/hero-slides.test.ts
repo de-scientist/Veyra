@@ -12,6 +12,9 @@ describe('JB hero carousel slides', () => {
       expect(slide.imageAlt.length).toBeGreaterThan(0);
       expect(slide.href.startsWith('/shop')).toBe(true);
       expect(slide.ctaLabel.length).toBeGreaterThan(0);
+      expect(slide.secondaryHref).toBe('/shop');
+      expect(slide.secondaryLabel.length).toBeGreaterThan(0);
+      expect(slide.departmentLabel.length).toBeGreaterThan(0);
     }
   });
 
