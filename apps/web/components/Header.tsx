@@ -12,7 +12,12 @@ import { SearchBar } from './SearchBar';
 import { ThemeToggle } from './ThemeProvider';
 import { Sheet } from './ui/sheet';
 import { NavigationMenu, NavigationMenuItem, NavigationMenuLink } from './ui/navigation-menu';
-import { JB_CONTACT_PHONE_DISPLAY, JB_CONTACT_PHONE_TEL, JB_DELIVERY_MESSAGE } from '../lib/business-contact';
+import {
+  JB_CONTACT_PHONE_DISPLAY,
+  JB_CONTACT_PHONE_TEL,
+  JB_DELIVERY_MESSAGE,
+  JB_DELIVERY_MESSAGE_SHORT,
+} from '../lib/business-contact';
 import { can } from '../lib/admin-api';
 import { departments } from '../lib/catalog';
 import { useSession } from '../lib/session';
@@ -112,9 +117,10 @@ export function Header() {
     };
   }, []);
 
-  // The inline search panel closes after navigation and on Escape.
+  // Close the inline search panel and mobile drawer after navigation.
   useEffect(() => {
     setSearchOpen(false);
+    setMenuOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -136,39 +142,52 @@ export function Header() {
     <>
       <div className="utility-bar" role="region" aria-label="Store information">
         <div className="container utility-bar__inner">
-          <a className="utility-bar__link utility-bar__link--phone" href={JB_CONTACT_PHONE_TEL} aria-label={`Call JB Mercantile on ${JB_CONTACT_PHONE_DISPLAY}`}>
-            <JBIcon name="phone" size={14} />
-            {JB_CONTACT_PHONE_DISPLAY}
-          </a>
-          <span className="utility-bar__item">
-            <JBIcon name="truck" size={14} />
-            {JB_DELIVERY_MESSAGE}
-          </span>
-          <span className="utility-bar__item utility-bar__item--desktop">
-            <JBIcon name="lock" size={14} />
-            Secure M-Pesa payments
-          </span>
-          <Link href="/shop" className="utility-bar__link utility-bar__link--desktop">
-            Shop new arrivals
-          </Link>
+          <div className="utility-bar__group">
+            <a
+              className="utility-bar__link utility-bar__link--phone"
+              href={JB_CONTACT_PHONE_TEL}
+              aria-label={`Call JB Mercantile on ${JB_CONTACT_PHONE_DISPLAY}`}
+            >
+              <JBIcon name="phone" size={14} />
+              <span>{JB_CONTACT_PHONE_DISPLAY}</span>
+            </a>
+            <span className="utility-bar__divider" aria-hidden="true" />
+            <span className="utility-bar__item">
+              <JBIcon name="truck" size={14} />
+              <span className="utility-bar__delivery-full">{JB_DELIVERY_MESSAGE}</span>
+              <span className="utility-bar__delivery-short">{JB_DELIVERY_MESSAGE_SHORT}</span>
+            </span>
+          </div>
+          <div className="utility-bar__group utility-bar__group--desktop">
+            <span className="utility-bar__item utility-bar__item--desktop">
+              <JBIcon name="lock" size={14} />
+              Secure M-Pesa payments
+            </span>
+            <span className="utility-bar__divider utility-bar__item--desktop" aria-hidden="true" />
+            <Link href="/shop" className="utility-bar__link utility-bar__link--desktop">
+              Shop new arrivals
+            </Link>
+          </div>
         </div>
       </div>
       <header className="site-header">
         <div className="container site-header__inner">
-          <button
-            type="button"
-            className="header-menu-toggle"
-            aria-expanded={menuOpen}
-            aria-controls="jb-mobile-nav"
-            aria-label="Open navigation menu"
-            onClick={() => setMenuOpen(true)}
-          >
-            <JBIcon name="menu" />
-          </button>
+          <div className="site-header__start">
+            <button
+              type="button"
+              className="header-menu-toggle"
+              aria-expanded={menuOpen}
+              aria-controls="jb-mobile-nav"
+              aria-label="Open navigation menu"
+              onClick={() => setMenuOpen(true)}
+            >
+              <JBIcon name="menu" size={20} />
+            </button>
 
-          <Link href="/" className="brand" aria-label="JB Mercantile home" style={{ textDecoration: 'none' }}>
-            <JBLogo variant="compact" alt="" />
-          </Link>
+            <Link href="/" className="brand" aria-label="JB Mercantile home">
+              <JBLogo variant="compact" alt="" />
+            </Link>
+          </div>
 
           <HeaderDeptNav
             pathname={pathname}
@@ -182,36 +201,63 @@ export function Header() {
             <button
               ref={searchToggleRef}
               type="button"
+              className={`header-action-btn${searchOpen ? ' is-active' : ''}`}
               aria-expanded={searchOpen}
               aria-controls="jb-header-search"
               aria-label={searchOpen ? 'Close search' : 'Search products'}
               onClick={() => setSearchOpen((v) => !v)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', minHeight: 44, padding: '0 0.75rem', borderRadius: 999, border: 0, background: searchOpen ? 'var(--jb-primary-soft)' : 'transparent', color: searchOpen ? 'var(--jb-primary)' : 'inherit', font: 'inherit', fontWeight: 600, cursor: 'pointer' }}
             >
-              <JBIcon name={searchOpen ? 'close' : 'search'} /> <span className="header-label">Search</span>
+              <JBIcon name={searchOpen ? 'close' : 'search'} />
+              <span className="header-label">Search</span>
             </button>
             {status === 'authenticated' && session ? (
               <AccountMenu session={session} />
             ) : status === 'loading' ? (
               <AccountMenuSkeleton />
             ) : (
-              <Link href="/login" aria-label="Sign in to JB Mercantile">
-                <JBIcon name="user" /> <span className="header-label">Sign in</span>
+              <Link
+                href="/login"
+                className={`header-action-link${pathname === '/login' ? ' is-active' : ''}`}
+                aria-current={pathname === '/login' ? 'page' : undefined}
+                aria-label="Sign in to JB Mercantile"
+              >
+                <JBIcon name="user" />
+                <span className="header-label">Sign in</span>
               </Link>
             )}
-            <Link href="/account/notifications" aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}>
-              <JBIcon name="bell" /> <span className="header-label">Notifications</span>
+            <Link
+              href="/account/notifications"
+              className={`header-action-link header-action--desktop-only${pathname === '/account/notifications' ? ' is-active' : ''}`}
+              aria-current={pathname === '/account/notifications' ? 'page' : undefined}
+              aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+            >
+              <JBIcon name="bell" />
+              <span className="header-label header-label--wide">Notifications</span>
               {unreadCount ? <span className="header-count">{unreadCount}</span> : null}
             </Link>
-            <Link href="/wishlist" aria-label={`Wishlist${wishlistCount ? `, ${wishlistCount} saved` : ''}`}>
-              <JBIcon name="heart" /> <span className="header-label">Wishlist</span>
+            <Link
+              href="/wishlist"
+              className={`header-action-link header-action--tablet-up${pathname === '/wishlist' ? ' is-active' : ''}`}
+              aria-current={pathname === '/wishlist' ? 'page' : undefined}
+              aria-label={`Wishlist${wishlistCount ? `, ${wishlistCount} saved` : ''}`}
+            >
+              <JBIcon name="heart" />
+              <span className="header-label header-label--wide">Wishlist</span>
               {wishlistCount ? <span className="header-count">{wishlistCount}</span> : null}
             </Link>
-            <Link href="/cart" aria-label={`Shopping cart${cartCount ? `, ${cartCount} items` : ''}`}>
-              <JBIcon name="cart" /> <span className="header-label">Cart</span>
+            <Link
+              href="/cart"
+              className={`header-action-link header-action-link--cart${pathname === '/cart' ? ' is-active' : ''}`}
+              aria-current={pathname === '/cart' ? 'page' : undefined}
+              aria-label={`Shopping cart${cartCount ? `, ${cartCount} items` : ''}`}
+            >
+              <JBIcon name="cart" />
+              <span className="header-label">Cart</span>
               {cartCount ? <span className="header-count">{cartCount}</span> : null}
             </Link>
-            <ThemeToggle compact />
+            <div className="header-action--desktop-only">
+              <ThemeToggle compact />
+            </div>
           </div>
         </div>
         {searchOpen ? (
@@ -224,61 +270,126 @@ export function Header() {
       </header>
 
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} label="Site navigation" className="mobile-drawer">
-        <div id="jb-mobile-nav">
+        <div id="jb-mobile-nav" className="mobile-drawer__shell">
           <div className="mobile-drawer__header">
-            <JBLogo variant="compact" alt="JB Mercantile" height={28} />
+            <Link href="/" className="brand" aria-label="JB Mercantile home" onClick={() => setMenuOpen(false)}>
+              <JBLogo variant="compact" alt="" height={26} />
+            </Link>
             <button
               type="button"
               className="header-menu-toggle header-menu-toggle--visible"
               aria-label="Close navigation menu"
               onClick={() => setMenuOpen(false)}
             >
-              <JBIcon name="close" />
+              <JBIcon name="close" size={20} />
             </button>
           </div>
           <nav aria-label="Mobile navigation" className="mobile-drawer__nav">
-            <Link href="/shop" onClick={() => setMenuOpen(false)}>Shop all</Link>
-            {departments.map((department) => (
-              <details key={department.slug}>
-                <summary style={{ display: 'flex', alignItems: 'center', minHeight: 48, padding: '0.5rem 0.75rem', borderRadius: 12, fontWeight: 600, cursor: 'pointer' }}>
-                  {department.name}
-                </summary>
-                <div style={{ display: 'grid', paddingLeft: '1rem' }}>
-                  <Link href={`/shop?department=${department.slug}`} onClick={() => setMenuOpen(false)}>
-                    All {department.name}
-                  </Link>
-                  {departmentCategories(department.slug).map((category) => (
-                    <Link key={category.slug} href={`/categories/${category.slug}`} onClick={() => setMenuOpen(false)}>
-                      {category.name}
+            <div className="mobile-drawer__section">
+              <Link
+                href="/search"
+                className="mobile-drawer__search-link"
+                aria-current={pathname === '/search' ? 'page' : undefined}
+                onClick={() => setMenuOpen(false)}
+              >
+                <JBIcon name="search" size={18} />
+                <span>Search JB Mercantile…</span>
+              </Link>
+            </div>
+
+            <div className="mobile-drawer__section">
+              <p className="mobile-drawer__section-title">Shop</p>
+              <Link
+                href="/shop"
+                className={pathname === '/shop' ? 'is-active' : undefined}
+                aria-current={pathname === '/shop' ? 'page' : undefined}
+                onClick={() => setMenuOpen(false)}
+              >
+                Shop all products
+              </Link>
+              {departments.map((department) => (
+                <details key={department.slug} className="mobile-drawer__details">
+                  <summary className="mobile-drawer__summary">
+                    <span>{department.name}</span>
+                    <JBIcon name="chevron" size={16} />
+                  </summary>
+                  <div className="mobile-drawer__sublist">
+                    <Link href={`/shop?department=${department.slug}`} onClick={() => setMenuOpen(false)}>
+                      All {department.name}
                     </Link>
-                  ))}
-                </div>
-              </details>
-            ))}
-            <Link href={collectionsHref as Route} onClick={() => setMenuOpen(false)}>Collections</Link>
-            <Link href="/categories" onClick={() => setMenuOpen(false)}>All Categories</Link>
-            <Link href="/search" onClick={() => setMenuOpen(false)}>Search</Link>
-            <Link href="/faq" onClick={() => setMenuOpen(false)}>FAQ &amp; Help</Link>
-            <Link href="/contact" onClick={() => setMenuOpen(false)}>Contact Us</Link>
-            {status === 'authenticated' && session ? (
-              <>
-                <Link href="/account" onClick={() => setMenuOpen(false)}>My Account</Link>
-                <Link href="/account/orders" onClick={() => setMenuOpen(false)}>Orders</Link>
-                <Link href="/account/profile" onClick={() => setMenuOpen(false)}>Profile</Link>
-                {can('dashboard.read', session.roles) ? (
-                  <Link href="/admin/dashboard" onClick={() => setMenuOpen(false)}>Admin Dashboard</Link>
-                ) : null}
-              </>
-            ) : status === 'loading' ? (
-              <span className="mobile-nav__loading" role="status" aria-label="Loading account">
-                Loading account…
-              </span>
-            ) : (
-              <Link href="/login" onClick={() => setMenuOpen(false)}>Sign in</Link>
-            )}
-            <Link href="/wishlist" onClick={() => setMenuOpen(false)}>Wishlist{wishlistCount ? ` (${wishlistCount})` : ''}</Link>
-            <Link href="/cart" onClick={() => setMenuOpen(false)}>Cart{cartCount ? ` (${cartCount})` : ''}</Link>
-            <div style={{ padding: '0.5rem 0.75rem' }}>
+                    {departmentCategories(department.slug).map((category) => (
+                      <Link key={category.slug} href={`/categories/${category.slug}`} onClick={() => setMenuOpen(false)}>
+                        {category.name}
+                      </Link>
+                    ))}
+                  </div>
+                </details>
+              ))}
+              <Link
+                href={collectionsHref as Route}
+                className={pathname?.startsWith('/collections') ? 'is-active' : undefined}
+                aria-current={pathname?.startsWith('/collections') ? 'page' : undefined}
+                onClick={() => setMenuOpen(false)}
+              >
+                Collections
+              </Link>
+              <Link
+                href="/categories"
+                className={pathname === '/categories' ? 'is-active' : undefined}
+                aria-current={pathname === '/categories' ? 'page' : undefined}
+                onClick={() => setMenuOpen(false)}
+              >
+                All Categories
+              </Link>
+            </div>
+
+            <div className="mobile-drawer__section">
+              <p className="mobile-drawer__section-title">Account &amp; Shopping</p>
+              {status === 'authenticated' && session ? (
+                <>
+                  <Link href="/account" onClick={() => setMenuOpen(false)}>My Account</Link>
+                  <Link href="/account/orders" onClick={() => setMenuOpen(false)}>Orders</Link>
+                  <Link href="/account/profile" onClick={() => setMenuOpen(false)}>Profile</Link>
+                  {can('dashboard.read', session.roles) ? (
+                    <Link href="/admin/dashboard" onClick={() => setMenuOpen(false)}>Admin Dashboard</Link>
+                  ) : null}
+                </>
+              ) : status === 'loading' ? (
+                <span className="mobile-nav__loading" role="status" aria-label="Loading account">
+                  Loading account…
+                </span>
+              ) : (
+                <Link href="/login" onClick={() => setMenuOpen(false)}>Sign in</Link>
+              )}
+              <Link href="/account/notifications" onClick={() => setMenuOpen(false)}>
+                <span>Notifications</span>
+                {unreadCount ? <span className="header-count">{unreadCount}</span> : null}
+              </Link>
+              <Link href="/wishlist" onClick={() => setMenuOpen(false)}>
+                <span>Wishlist</span>
+                {wishlistCount ? <span className="header-count">{wishlistCount}</span> : null}
+              </Link>
+              <Link href="/cart" onClick={() => setMenuOpen(false)}>
+                <span>Cart</span>
+                {cartCount ? <span className="header-count">{cartCount}</span> : null}
+              </Link>
+            </div>
+
+            <div className="mobile-drawer__section">
+              <p className="mobile-drawer__section-title">Customer Support</p>
+              <Link href="/faq" onClick={() => setMenuOpen(false)}>FAQ &amp; Help</Link>
+              <Link href="/contact" onClick={() => setMenuOpen(false)}>Contact Us</Link>
+              <a
+                href={JB_CONTACT_PHONE_TEL}
+                className="mobile-drawer__phone-card"
+                aria-label={`Call JB Mercantile on ${JB_CONTACT_PHONE_DISPLAY}`}
+              >
+                <JBIcon name="phone" size={16} />
+                <span>Call {JB_CONTACT_PHONE_DISPLAY}</span>
+              </a>
+            </div>
+
+            <div className="mobile-drawer__footer">
               <span className="eyebrow">Appearance</span>
               <ThemeToggle />
             </div>
@@ -363,34 +474,48 @@ function HeaderDeptNav({
       <li className="nav-item" ref={megaRef}>
         <button
           type="button"
+          className={`nav-shop-trigger${megaOpen ? ' is-open' : ''}`}
           aria-expanded={megaOpen}
           aria-haspopup="true"
           onClick={() => setMegaOpen((v) => !v)}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', minHeight: 44, padding: '0 0.75rem', borderRadius: 999, border: 0, background: megaOpen ? 'var(--jb-primary-soft)' : 'transparent', color: megaOpen ? 'var(--jb-primary)' : 'inherit', font: 'inherit', fontWeight: 600, cursor: 'pointer' }}
         >
-          Shop <JBIcon name="chevron" size={14} />
+          <span>Shop</span>
+          <span className="nav-shop-trigger__chevron" aria-hidden="true">
+            <JBIcon name="chevron" size={14} />
+          </span>
         </button>
         {megaOpen ? (
           <div className="mega-menu" role="menu" aria-label="Shop departments">
-            {departments.map((department) => (
-              <div key={department.slug} className="mega-menu__dept">
-                <h3>
-                  <Link href={`/shop?department=${department.slug}`} role="menuitem" onClick={() => setMegaOpen(false)}>
-                    {department.name}
-                  </Link>
-                </h3>
-                <p>{department.tagline}</p>
-                <ul>
-                  {departmentCategories(department.slug).map((category) => (
-                    <li key={category.slug}>
-                      <Link href={`/categories/${category.slug}`} role="menuitem" onClick={() => setMegaOpen(false)}>
-                        {category.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+            <div className="mega-menu__grid">
+              {departments.map((department) => (
+                <div key={department.slug} className="mega-menu__dept">
+                  <h3>
+                    <Link href={`/shop?department=${department.slug}`} role="menuitem" onClick={() => setMegaOpen(false)}>
+                      {department.name}
+                    </Link>
+                  </h3>
+                  <p>{department.tagline}</p>
+                  <ul>
+                    {departmentCategories(department.slug).map((category) => (
+                      <li key={category.slug}>
+                        <Link href={`/categories/${category.slug}`} role="menuitem" onClick={() => setMegaOpen(false)}>
+                          {category.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <div className="mega-menu__footer">
+              <Link href="/shop" role="menuitem" onClick={() => setMegaOpen(false)}>
+                <span>Browse all products</span>
+                <JBIcon name="arrow-right" size={15} />
+              </Link>
+              <Link href="/categories" role="menuitem" onClick={() => setMegaOpen(false)}>
+                <span>View all categories</span>
+              </Link>
+            </div>
           </div>
         ) : null}
       </li>
