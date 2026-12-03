@@ -296,7 +296,7 @@ export function OrderConfirmationClient({ orderNumber, confirmationToken, initia
                     </dl>
                     <div className="cta-row">
                       <CopyButton value={MPESA_POCHI_DISPLAY} label="Pochi La Biashara number" />
-                      <a className="button button--secondary button--small" href="tel:+254741298268">Call JB Mercantile</a>
+                      <a className="button button--secondary button--small" href={JB_CONTACT_PHONE_TEL}>Call JB Mercantile</a>
                     </div>
                   </div>
                 </div>

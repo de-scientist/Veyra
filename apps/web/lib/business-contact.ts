@@ -7,9 +7,46 @@
  * business configuration by design.
  */
 
-export const JB_CONTACT_PHONE_DISPLAY = '+254 741 298268';
-export const JB_CONTACT_PHONE_TEL = 'tel:+254741298268';
-export const JB_CONTACT_PHONE_BARE = '+254741298268';
+export type BusinessPhone = {
+  display: string;
+  tel: string;
+  bare: string;
+  role: 'primary' | 'secondary';
+};
+
+export const JB_CONTACT_EMAIL = 'infor@jbmercantile.co.ke';
+export const JB_CONTACT_EMAIL_MAILTO = 'mailto:infor@jbmercantile.co.ke';
+
+export const JB_CONTACT_PHONE_DISPLAY = '+254 751 627215';
+export const JB_CONTACT_PHONE_TEL = 'tel:+254751627215';
+export const JB_CONTACT_PHONE_BARE = '+254751627215';
+
+export const JB_CONTACT_PRIMARY_PHONE: BusinessPhone = {
+  display: JB_CONTACT_PHONE_DISPLAY,
+  tel: JB_CONTACT_PHONE_TEL,
+  bare: JB_CONTACT_PHONE_BARE,
+  role: 'primary',
+};
+
+export const JB_CONTACT_SECONDARY_PHONES: readonly BusinessPhone[] = [
+  {
+    display: '+254 729 934671',
+    tel: 'tel:+254729934671',
+    bare: '+254729934671',
+    role: 'secondary',
+  },
+  {
+    display: '+254 741 298268',
+    tel: 'tel:+254741298268',
+    bare: '+254741298268',
+    role: 'secondary',
+  },
+];
+
+export const JB_CONTACT_ALL_PHONES: readonly BusinessPhone[] = [
+  JB_CONTACT_PRIMARY_PHONE,
+  ...JB_CONTACT_SECONDARY_PHONES,
+];
 
 export const JB_DELIVERY_MESSAGE = 'We Deliver Across Kenya';
 export const JB_DELIVERY_MESSAGE_SHORT = 'Delivering Across Kenya';

@@ -3,8 +3,11 @@ import type { Metadata } from 'next';
 
 import { JBIcon } from '../../components/JBIcons';
 import {
+  JB_CONTACT_EMAIL,
+  JB_CONTACT_EMAIL_MAILTO,
   JB_CONTACT_PHONE_DISPLAY,
   JB_CONTACT_PHONE_TEL,
+  JB_CONTACT_SECONDARY_PHONES,
   JB_DELIVERY_MESSAGE,
 } from '../../lib/business-contact';
 import { toJsonLd } from '../../lib/json-ld';
@@ -54,18 +57,34 @@ export default function ContactPage() {
 
         <div className="info-grid">
           <section className="info-card" aria-labelledby="contact-phone-heading">
-            <p className="eyebrow">Direct Support Line</p>
-            <h2 id="contact-phone-heading">Call JB Mercantile</h2>
+            <p className="eyebrow">Direct Support Lines</p>
+            <h2 id="contact-phone-heading">Call or Email JB Mercantile</h2>
             <p>
               Speak with JB Mercantile support in Kenya regarding product availability, order status, or payment
               assistance.
             </p>
-            <p style={{ marginTop: '0.75rem' }}>
+            <div className="cta-row" style={{ marginTop: '0.85rem' }}>
               <a href={JB_CONTACT_PHONE_TEL} className="button">
                 <JBIcon name="phone" size={16} />
                 {JB_CONTACT_PHONE_DISPLAY}
               </a>
-            </p>
+              <a href={JB_CONTACT_EMAIL_MAILTO} className="button button--secondary">
+                <JBIcon name="mail" size={16} />
+                {JB_CONTACT_EMAIL}
+              </a>
+            </div>
+            <div style={{ marginTop: '1rem' }}>
+              <p className="eyebrow" style={{ marginBottom: '0.35rem' }}>Additional Support Numbers</p>
+              <ul className="info-list">
+                {JB_CONTACT_SECONDARY_PHONES.map((phone) => (
+                  <li key={phone.bare}>
+                    <a href={phone.tel} className="text-link">
+                      {phone.display}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </section>
 
           <section className="info-card" aria-labelledby="contact-self-service-heading">

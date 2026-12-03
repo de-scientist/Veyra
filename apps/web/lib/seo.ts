@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import {
+  JB_CONTACT_EMAIL,
   JB_CONTACT_PHONE_BARE,
   JB_CONTACT_PHONE_DISPLAY,
 } from './business-contact';
@@ -101,6 +102,7 @@ export function buildOrganizationJsonLd() {
     url: base,
     logo: `${base}${BRAND_OG_IMAGE}`,
     telephone: JB_CONTACT_PHONE_BARE,
+    email: JB_CONTACT_EMAIL,
     areaServed: {
       '@type': 'Country',
       name: 'Kenya',
@@ -110,6 +112,7 @@ export function buildOrganizationJsonLd() {
     contactPoint: {
       '@type': 'ContactPoint',
       telephone: JB_CONTACT_PHONE_BARE,
+      email: JB_CONTACT_EMAIL,
       contactType: 'customer service',
       areaServed: 'KE',
       availableLanguage: ['English', 'Swahili'],
@@ -288,6 +291,7 @@ export function buildContactPageJsonLd() {
       '@type': 'Organization',
       name: BRAND_NAME,
       telephone: JB_CONTACT_PHONE_BARE,
+      email: JB_CONTACT_EMAIL,
       url: getSiteUrl(),
     },
   };

@@ -6,7 +6,9 @@
 - Primary market: Kenya
 - Currency: KES (Kenyan Shillings)
 - Payment method: M-Pesa (Safaricom STK Push and verified manual M-Pesa fallback)
-- Customer support phone: +254 741 298268
+- Customer support primary phone: +254 751 627215
+- Customer support secondary phones: +254 729 934671, +254 741 298268
+- Customer support email: infor@jbmercantile.co.ke
 
 ## Departments
 - [Fashion](https://jbmercantile.co.ke/shop?department=fashion): Everyday clothing for men and women, plus accessories.

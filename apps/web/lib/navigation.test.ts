@@ -298,7 +298,10 @@ describe('storefront footer contract', () => {
 
   it('uses the single business-contact source (no hard-coded digits)', () => {
     expect(footerSrc).toContain('JB_CONTACT_PHONE_TEL');
+    expect(footerSrc).toContain('JB_CONTACT_SECONDARY_PHONES');
+    expect(footerSrc).toContain('JB_CONTACT_EMAIL_MAILTO');
     expect(footerSrc).not.toMatch(/tel:\+\d+/);
+    expect(footerSrc).not.toMatch(/mailto:[a-z0-9._%+-]+@/i);
   });
 });
 

@@ -85,7 +85,8 @@ describe('SEO & Structured Data helpers', () => {
     expect(org.name).toBe('JB Mercantile');
     expect(org.currenciesAccepted).toBe('KES');
     expect(org.paymentAccepted).toBe('M-Pesa');
-    expect(org.telephone).toBe('+254741298268');
+    expect(org.telephone).toBe('+254751627215');
+    expect(org.email).toBe('infor@jbmercantile.co.ke');
   });
 
   it('emits Product JSON-LD with KES AggregateOffer and omits AggregateRating when no reviews exist', () => {
