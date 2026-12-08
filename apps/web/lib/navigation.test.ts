@@ -255,6 +255,7 @@ describe('storefront footer contract', () => {
       '/about',
       '/contact',
       '/faq',
+      '/guides',
       '/shipping-policy',
       '/returns-policy',
       '/privacy-policy',

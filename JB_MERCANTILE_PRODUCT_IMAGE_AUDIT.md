@@ -1,10 +1,10 @@
 # JB Mercantile — Product Image Asset Audit
 
-**Audit Date:** 2026-12-03  
-**Folders Audited:** `apps/web/public/JB Clothing/` (44 files), `apps/web/public/JB Shoes/` (23 files)  
-**Total Supplied Images:** 67 JPEG photographs  
-**Usable Product Images Mapped:** 66 images → 65 distinct products (1 multi-angle 2-photo gallery)  
-**Excluded Non-Product Images:** 1 (printed size conversion chart)  
+**Audit Date:** 2026-12-03
+**Folders Audited:** `apps/web/public/JB Clothing/` (44 files), `apps/web/public/JB Shoes/` (23 files)
+**Total Supplied Images:** 67 JPEG photographs
+**Usable Product Images Mapped:** 66 images → 65 distinct products (1 multi-angle 2-photo gallery)
+**Excluded Non-Product Images:** 1 (printed size conversion chart)
 **Exact Binary Duplicates (SHA-256):** 0
 
 ## Key Audit Findings

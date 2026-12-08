@@ -1,8 +1,8 @@
 # JB Mercantile — Responsive UX & Browser Verification Report
 
-**Verification Date:** 2026-12-03  
-**Build Under Test:** Next.js 14.2.15 production build (`npm run build --workspace @veyra/web`, served on `http://localhost:3010`)  
-**Browser Engine:** Google Chrome (headless Chromium via Playwright 1.65.2)  
+**Verification Date:** 2026-12-03
+**Build Under Test:** Next.js 14.2.15 production build (`npm run build --workspace @veyra/web`, served on `http://localhost:3010`)
+**Browser Engine:** Google Chrome (headless Chromium via Playwright 1.65.2)
 **Catalogue State Under Test:** Local fallback catalogue active (backend port `3001` intentionally offline to validate States B/C/D end-to-end)
 
 ---

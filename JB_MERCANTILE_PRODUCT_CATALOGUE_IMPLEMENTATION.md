@@ -1,7 +1,7 @@
 # JB Mercantile — Product Catalogue Implementation
 
-**Date:** 2026-12-03  
-**Baseline Preserved:** Phase 15 commit `434b982` (`main`)  
+**Date:** 2026-12-03
+**Baseline Preserved:** Phase 15 commit `434b982` (`main`)
 **Scope:** Backend-first product catalogue retrieval, local fallback catalogue (`jb-local-fallback-catalogue-v1`), genuine local image integration, individual Kenyan-market pricing, and fallback inventory integrity.
 
 ---

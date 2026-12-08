@@ -1,15 +1,29 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import robots from '../app/robots';
+import sitemap from '../app/sitemap';
+import { JB_CONTACT_ALL_PHONES } from './business-contact';
+import { BUYING_GUIDES, getGuideBySlug } from './guides';
 import {
   BRAND_NAME,
   CANONICAL_DOMAIN,
+  buildAboutPageJsonLd,
+  buildArticleJsonLd,
   buildBreadcrumbJsonLd,
   buildCollectionPageJsonLd,
+  buildContactPageJsonLd,
   buildFaqJsonLd,
   buildOrganizationJsonLd,
   buildPageMetadata,
   buildProductJsonLd,
+  buildWebPageJsonLd,
+  buildWebsiteJsonLd,
   canonicalUrl,
+  organizationId,
+  toAbsoluteAssetUrl,
+  websiteId,
 } from './seo';
 import type { Product } from './catalog';
 
@@ -43,20 +57,25 @@ describe('SEO & Structured Data helpers', () => {
       expect(canonicalUrl('/')).toBe(`${CANONICAL_DOMAIN}/`);
       expect(canonicalUrl('/shop')).toBe(`${CANONICAL_DOMAIN}/shop`);
       expect(canonicalUrl('products/test')).toBe(`${CANONICAL_DOMAIN}/products/test`);
+      expect(toAbsoluteAssetUrl('/JB%20Shoes/sample.jpeg')).toBe(`${CANONICAL_DOMAIN}/JB%20Shoes/sample.jpeg`);
+      expect(toAbsoluteAssetUrl('https://res.cloudinary.com/demo/a.jpg')).toBe('https://res.cloudinary.com/demo/a.jpg');
     } finally {
       if (prev !== undefined) process.env.NEXT_PUBLIC_APP_URL = prev;
     }
   });
 
-  it('builds indexable metadata with canonical URL, OG, and Twitter cards', () => {
+  it('builds indexable metadata with canonical URL, absolute OG image, and Twitter cards', () => {
     const meta = buildPageMetadata({
       title: 'Shop All Products',
       description: 'Browse available products.',
       path: '/shop',
+      image: '/JB%20Clothing/shirt.jpeg',
     });
     expect(meta.alternates?.canonical).toContain('/shop');
     expect(meta.robots).toEqual({ index: true, follow: true });
     expect(meta.openGraph?.siteName).toBe(BRAND_NAME);
+    const ogImages = meta.openGraph?.images as Array<{ url: string }>;
+    expect(ogImages[0]?.url).toMatch(/^https?:\/\//);
     expect(meta.twitter).toBeDefined();
   });
 
@@ -79,14 +98,43 @@ describe('SEO & Structured Data helpers', () => {
     expect(privateMeta.robots).toEqual({ index: false, follow: false });
   });
 
-  it('emits Organization + OnlineStore JSON-LD with verified Kenya/M-Pesa/KES facts only', () => {
+  it('emits unified Organization + OnlineStore + WebSite JSON-LD with verified Kenya/M-Pesa/KES facts', () => {
     const org = buildOrganizationJsonLd();
+    const site = buildWebsiteJsonLd();
     expect(org['@type']).toEqual(['Organization', 'OnlineStore']);
+    expect(org['@id']).toBe(organizationId());
     expect(org.name).toBe('JB Mercantile');
     expect(org.currenciesAccepted).toBe('KES');
     expect(org.paymentAccepted).toBe('M-Pesa');
     expect(org.telephone).toBe('+254751627215');
     expect(org.email).toBe('infor@jbmercantile.co.ke');
+    expect(org.contactPoint).toHaveLength(JB_CONTACT_ALL_PHONES.length);
+
+    expect(site['@id']).toBe(websiteId());
+    expect(site.publisher).toEqual({ '@id': organizationId() });
+  });
+
+  it('links WebPage, AboutPage, ContactPage, and Article JSON-LD to the Organization and WebSite @ids', () => {
+    const webPage = buildWebPageJsonLd({ name: 'FAQ', description: 'FAQ', path: '/faq' });
+    expect(webPage.isPartOf).toEqual({ '@id': websiteId() });
+    expect(webPage.about).toEqual({ '@id': organizationId() });
+
+    const about = buildAboutPageJsonLd();
+    expect(about.mainEntity).toEqual({ '@id': organizationId() });
+    expect(about.isPartOf).toEqual({ '@id': websiteId() });
+
+    const contact = buildContactPageJsonLd();
+    expect(contact.mainEntity).toEqual({ '@id': organizationId() });
+
+    const article = buildArticleJsonLd({
+      title: 'Footwear Guide',
+      description: 'Shoe sizing and care',
+      path: '/guides/footwear-sizing-and-care',
+      datePublished: '2026-12-08',
+    });
+    expect(article['@type']).toBe('Article');
+    expect(article.author).toEqual({ '@id': organizationId() });
+    expect(article.publisher).toEqual({ '@id': organizationId() });
   });
 
   it('emits Product JSON-LD with KES AggregateOffer and omits AggregateRating when no reviews exist', () => {
@@ -100,6 +148,20 @@ describe('SEO & Structured Data helpers', () => {
     expect(offers.lowPrice).toBe(2500);
     expect(offers.highPrice).toBe(2700);
     expect(offers.availability).toBe('https://schema.org/InStock');
+    expect(offers.seller).toEqual({ '@id': organizationId() });
+  });
+
+  it('emits OutOfStock and normalized image URLs for fallback preview products', () => {
+    const fallbackProduct: Product = {
+      ...SAMPLE_PRODUCT,
+      source: 'fallback',
+      images: ['/JB%20Clothing/sample.jpeg'],
+      variants: [{ ...SAMPLE_PRODUCT.variants[0], inStock: false }],
+    };
+    const schema = buildProductJsonLd(fallbackProduct);
+    expect((schema.images as undefined) ?? schema.image).toEqual([canonicalUrl('/JB%20Clothing/sample.jpeg')]);
+    const offers = schema.offers as Record<string, unknown>;
+    expect(offers.availability).toBe('https://schema.org/OutOfStock');
   });
 
   it('emits single Offer and genuine AggregateRating only when real review data exists', () => {
@@ -140,5 +202,58 @@ describe('SEO & Structured Data helpers', () => {
     const faq = buildFaqJsonLd([{ question: 'Do you accept M-Pesa?', answer: 'Yes.' }]);
     expect(faq['@type']).toBe('FAQPage');
     expect(faq.mainEntity).toHaveLength(1);
+  });
+});
+
+describe('Technical SEO: robots.ts, sitemap.ts, guides & llms files', () => {
+  it('robots() separates search, AI retrieval, and bulk scraper crawlers while protecting private paths', () => {
+    const config = robots();
+    const rules = Array.isArray(config.rules) ? config.rules : [config.rules];
+    expect(config.sitemap).toContain('/sitemap.xml');
+
+    const aiSearchRule = rules.find((r) => Array.isArray(r.userAgent) && r.userAgent.includes('OAI-SearchBot'));
+    expect(aiSearchRule).toBeDefined();
+    expect(aiSearchRule?.allow).toContain('/llms.txt');
+    expect(aiSearchRule?.allow).toContain('/guides');
+    expect(aiSearchRule?.disallow).toContain('/checkout/');
+
+    const scraperRule = rules.find((r) => Array.isArray(r.userAgent) && r.userAgent.includes('CCBot'));
+    expect(scraperRule?.disallow).toEqual(['/']);
+  });
+
+  it('sitemap() includes static public + guide routes without fake lastModified dates on static pages', async () => {
+    const entries = await sitemap();
+    const urls = entries.map((e) => e.url);
+    expect(urls).toContain(canonicalUrl('/'));
+    expect(urls).toContain(canonicalUrl('/shop'));
+    expect(urls).toContain(canonicalUrl('/guides'));
+    for (const guide of BUYING_GUIDES) {
+      expect(urls).toContain(canonicalUrl(`/guides/${guide.slug}`));
+    }
+    const homeEntry = entries.find((e) => e.url === canonicalUrl('/'));
+    expect(homeEntry?.lastModified).toBeUndefined();
+    expect(urls.every((u) => !u.includes('/admin') && !u.includes('/checkout'))).toBe(true);
+  });
+
+  it('guides registry has unique slugs and valid lookup', () => {
+    const slugs = BUYING_GUIDES.map((g) => g.slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    for (const guide of BUYING_GUIDES) {
+      expect(getGuideBySlug(guide.slug)?.title).toBe(guide.title);
+      expect(guide.directAnswer.length).toBeGreaterThan(40);
+      expect(guide.sections.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('llms.txt and llms-full.txt publish verified JB Mercantile facts with no placeholder domains', () => {
+    const publicDir = path.resolve(__dirname, '../public');
+    for (const file of ['llms.txt', 'llms-full.txt']) {
+      const content = fs.readFileSync(path.join(publicDir, file), 'utf8');
+      expect(content).toContain('https://jbmercantile.co.ke');
+      expect(content).toContain('infor@jbmercantile.co.ke');
+      expect(content).toContain('+254 751 627215');
+      expect(content).not.toContain('veyra.example.com');
+      expect(content).not.toContain('localhost');
+    }
   });
 });
