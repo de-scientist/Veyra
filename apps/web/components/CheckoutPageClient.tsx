@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Route } from 'next';
 
+import { trackAddPaymentInfo, trackBeginCheckout } from '../lib/analytics';
 import { buildCheckoutInput, getCart, getCheckoutOptions, getSavedAddresses, notifyCartUpdated, placeCheckout, previewCheckout, type Cart, type CheckoutInput, type CheckoutOptions, type CheckoutPreview } from '../lib/shopping-api';
 import { useSession } from '../lib/session';
 import { JB_CONTACT_PHONE_DISPLAY, JB_CONTACT_PHONE_TEL, JB_DELIVERY_MESSAGE } from '../lib/business-contact';
@@ -67,6 +68,19 @@ export function CheckoutPageClient() {
       setCart(loadedCart);
       setOptions(loadedOptions);
       setForm((current) => ({ ...current, deliveryMethodId: loadedOptions.methods[0]?.id ?? '', shippingZoneCode: loadedOptions.zones[0]?.code ?? '' }));
+      if (loadedCart.items.length > 0) {
+        trackBeginCheckout(
+          loadedCart.items.map((item) => ({
+            itemId: item.product.id,
+            itemName: item.product.name,
+            variant: item.variant.name,
+            priceKes: item.currentPrice,
+            quantity: item.quantity,
+            source: 'backend',
+          })),
+          loadedCart.subtotal,
+        );
+      }
     }).catch((reason) => {
       if (cancelled) return;
       // Session revoked/expired mid-checkout: send the customer through login
@@ -121,6 +135,10 @@ export function CheckoutPageClient() {
     setPlacing(true);
     setError('');
     try {
+      trackAddPaymentInfo(
+        payChoice === 'manual' ? 'mpesa_manual' : 'mpesa_stk',
+        preview?.grandTotal ?? cart?.subtotal ?? 0,
+      );
       const result = await placeCheckout(input(), idempotencyKey);
       // Backend finalized the cart (CHECKED_OUT) — sync header count before leaving.
       notifyCartUpdated();

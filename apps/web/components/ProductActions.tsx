@@ -1,8 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
+import { trackAddToCart, trackContact, trackViewItem } from '../lib/analytics';
 import { addToCart, notifyCartUpdated } from '../lib/shopping-api';
 import { attributeDef, type ProductVariant } from '../lib/catalog';
 import { JB_CONTACT_PHONE_DISPLAY, JB_CONTACT_PHONE_TEL } from '../lib/business-contact';
@@ -73,6 +74,17 @@ export function ProductActions({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'cart' | 'buy' | null>(null);
 
+  useEffect(() => {
+    const leadVariant = variants[0];
+    trackViewItem({
+      itemId: productId,
+      itemName: productName,
+      category: fallbackMeta?.categoryName ?? undefined,
+      priceKes: isFallback ? null : (leadVariant?.price ?? null),
+      source: isFallback ? 'fallback' : 'backend',
+    });
+  }, [productId, productName, isFallback, fallbackMeta?.categoryName, variants]);
+
   const selectedVariant =
     variants.find((variant) =>
       Object.entries(selection).every(([attr, value]) => variant.attributes[attr] === value),
@@ -99,6 +111,16 @@ export function ProductActions({
     try {
       await addToCart(selectedVariant.id, quantity);
       notifyCartUpdated();
+      if (!isFallback) {
+        trackAddToCart({
+          itemId: productId,
+          itemName: productName,
+          variant: selectedVariant.sku,
+          priceKes: selectedVariant.price,
+          quantity,
+          source: 'backend',
+        });
+      }
       notify('success', `${productName} added to cart.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to update your cart.');
@@ -114,6 +136,16 @@ export function ProductActions({
     try {
       await addToCart(selectedVariant.id, quantity);
       notifyCartUpdated();
+      if (!isFallback) {
+        trackAddToCart({
+          itemId: productId,
+          itemName: productName,
+          variant: selectedVariant.sku,
+          priceKes: selectedVariant.price,
+          quantity,
+          source: 'backend',
+        });
+      }
       router.push('/checkout');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to start checkout.');
@@ -139,7 +171,11 @@ export function ProductActions({
           >
             Check availability &amp; enquire
           </button>
-          <a href={JB_CONTACT_PHONE_TEL} className="button button--secondary">
+          <a
+            href={JB_CONTACT_PHONE_TEL}
+            className="button button--secondary"
+            onClick={() => trackContact('phone')}
+          >
             Call {JB_CONTACT_PHONE_DISPLAY}
           </a>
         </div>

@@ -5,6 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import {
+  trackRemoveFromCart,
+  trackViewCart,
+} from '../lib/analytics';
+import {
   addToWishlist,
   clearCart,
   getCart,
@@ -37,7 +41,24 @@ export function CartPageClient() {
   const [clearing, setClearing] = useState(false);
 
   useEffect(() => {
-    getCart().then(setCart).catch((reason) => setError(reason instanceof Error ? reason.message : 'Unable to load your cart.'));
+    getCart()
+      .then((loaded) => {
+        setCart(loaded);
+        if (loaded.items.length > 0) {
+          trackViewCart(
+            loaded.items.map((item) => ({
+              itemId: item.product.id,
+              itemName: item.product.name,
+              variant: item.variant.name,
+              priceKes: item.currentPrice,
+              quantity: item.quantity,
+              source: 'backend',
+            })),
+            loaded.subtotal,
+          );
+        }
+      })
+      .catch((reason) => setError(reason instanceof Error ? reason.message : 'Unable to load your cart.'));
   }, []);
 
   function refresh(next: Cart) {
@@ -60,10 +81,21 @@ export function CartPageClient() {
 
   async function remove(itemId: string, productName: string) {
     if (busyItem) return;
+    const removed = cart?.items.find((entry) => entry.id === itemId);
     setBusyItem(itemId);
     setError('');
     try {
       refresh(await removeCartItem(itemId));
+      if (removed) {
+        trackRemoveFromCart({
+          itemId: removed.product.id,
+          itemName: removed.product.name,
+          variant: removed.variant.name,
+          priceKes: removed.currentPrice,
+          quantity: removed.quantity,
+          source: 'backend',
+        });
+      }
       notify('info', `Removed ${productName} from your cart.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to remove that item.');

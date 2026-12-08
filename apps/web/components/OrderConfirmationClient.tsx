@@ -4,6 +4,11 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import {
+  trackPaymentFailed,
+  trackPaymentInitiated,
+  trackPurchase,
+} from '../lib/analytics';
+import {
   getOrder,
   getOrderDelivery,
   getPaymentStatus,
@@ -99,6 +104,7 @@ export function OrderConfirmationClient({ orderNumber, confirmationToken, initia
       getPaymentStatus(payment.id, confirmationToken).then((next) => {
         setPayment(next);
         if (next.status === 'FAILED') {
+          trackPaymentFailed(orderNumber, 'mpesa_stk', 'stk_not_completed');
           setManualRevealed(true);
           setPaymentMessage('M-Pesa payment was not completed. You can try automated M-Pesa again or use our manual M-Pesa payment option below.');
           setPaymentAttemptKey(`payment-${orderNumber}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -113,6 +119,29 @@ export function OrderConfirmationClient({ orderNumber, confirmationToken, initia
 
   const phase: AutoPhase = payment?.status === 'PAID' || order?.paymentStatus === 'PAID' ? 'PAID' : phaseFor(payment?.status, paymentBusy);
   const paid = phase === 'PAID';
+
+  // Server-authoritative purchase tracking: fires only when backend order
+  // or payment state is confirmed PAID, and deduplicates per orderNumber.
+  useEffect(() => {
+    if (!order) return;
+    if (order.paymentStatus !== 'PAID' && payment?.status !== 'PAID') return;
+    trackPurchase({
+      orderNumber: order.orderNumber,
+      paymentStatus: 'PAID',
+      totalKes: order.grandTotal,
+      shippingKes: order.shippingTotal,
+      discountKes: order.discountTotal,
+      paymentMethod: method === 'manual' ? 'mpesa_manual' : 'mpesa_stk',
+      items: order.items.map((item) => ({
+        itemId: item.sku || item.id,
+        itemName: item.productName,
+        variant: item.variantDescription ?? undefined,
+        priceKes: item.unitPrice,
+        quantity: item.quantity,
+        source: 'backend',
+      })),
+    });
+  }, [order, payment?.status, method]);
   const failed = phase === 'FAILED';
   const waiting = phase === 'STK_SENT' || phase === 'WAITING_FOR_CONFIRMATION';
   const waitingLong = waiting && waitingSince !== null && Date.now() - waitingSince > 60_000;
@@ -124,8 +153,10 @@ export function OrderConfirmationClient({ orderNumber, confirmationToken, initia
       const result = await initiateMpesaPayment(orderNumber, paymentAttemptKey, confirmationToken);
       setPayment(result.payment);
       setPaymentMessage(result.customerMessage);
+      trackPaymentInitiated(orderNumber, 'mpesa_stk', order?.grandTotal ?? result.payment.amount);
       if (result.payment.status === 'PENDING') setWaitingSince(Date.now());
       if (result.payment.status === 'FAILED') {
+        trackPaymentFailed(orderNumber, 'mpesa_stk', 'stk_failed');
         setManualRevealed(true);
         setPaymentAttemptKey(`payment-${orderNumber}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
       }
@@ -143,6 +174,7 @@ export function OrderConfirmationClient({ orderNumber, confirmationToken, initia
       const result = await queryPaymentStatus(payment.id, confirmationToken);
       setPayment(result.payment);
       if (result.payment.status === 'FAILED') {
+        trackPaymentFailed(orderNumber, 'mpesa_stk', 'query_failed');
         setManualRevealed(true);
         setPaymentMessage('M-Pesa payment was not completed. You can try automated M-Pesa again or use our manual M-Pesa payment option below.');
         setPaymentAttemptKey(`payment-${orderNumber}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -174,6 +206,9 @@ export function OrderConfirmationClient({ orderNumber, confirmationToken, initia
       );
       setManualResult(result.payment);
       setManualReplayed(result.replayed);
+      if (!result.replayed) {
+        trackPaymentInitiated(orderNumber, 'mpesa_manual', order?.grandTotal ?? 0);
+      }
     } catch (reason) {
       setManualError(reason instanceof Error ? reason.message : 'We could not submit your payment details. Please try again.');
       manualAlertRef.current?.focus();
