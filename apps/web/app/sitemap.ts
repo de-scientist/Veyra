@@ -6,9 +6,11 @@ import { getAllPublicProducts, getCategories, getCollections } from '../lib/stor
 /**
  * Dynamic XML sitemap generated from live catalogue data.
  *
- * Includes only canonical public indexable pages (home, shop, category index,
- * business info & policy pages, active categories, collections, and active products).
- * Excludes auth, account, admin, cart, checkout, search, wishlist, and API routes.
+ * Includes only canonical public indexable pages:
+ * - Static storefront, discovery, guide, and policy routes (no fake lastmod).
+ * - Active categories and collections.
+ * - Published backend products only (`source !== 'fallback'`) so unpurchasable
+ *   local preview items are never submitted as live inventory.
  */
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +22,10 @@ const STATIC_PUBLIC_ROUTES: Array<{
   { path: '/', changeFrequency: 'daily', priority: 1.0 },
   { path: '/shop', changeFrequency: 'daily', priority: 0.9 },
   { path: '/categories', changeFrequency: 'weekly', priority: 0.85 },
+  { path: '/guides', changeFrequency: 'weekly', priority: 0.75 },
+  { path: '/guides/footwear-sizing-and-care', changeFrequency: 'monthly', priority: 0.7 },
+  { path: '/guides/fashion-fit-and-care', changeFrequency: 'monthly', priority: 0.7 },
+  { path: '/guides/shopping-with-mpesa-in-kenya', changeFrequency: 'monthly', priority: 0.7 },
   { path: '/about', changeFrequency: 'monthly', priority: 0.6 },
   { path: '/contact', changeFrequency: 'monthly', priority: 0.6 },
   { path: '/faq', changeFrequency: 'monthly', priority: 0.65 },
@@ -30,7 +36,6 @@ const STATIC_PUBLIC_ROUTES: Array<{
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date();
   const [categories, collections, products] = await Promise.all([
     getCategories().catch(() => []),
     getCollections().catch(() => []),
@@ -39,7 +44,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const entries: MetadataRoute.Sitemap = STATIC_PUBLIC_ROUTES.map((route) => ({
     url: canonicalUrl(route.path),
-    lastModified: now,
     changeFrequency: route.changeFrequency,
     priority: route.priority,
   }));
@@ -52,7 +56,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     seen.add(url);
     entries.push({
       url,
-      lastModified: now,
       changeFrequency: 'daily',
       priority: 0.8,
     });
@@ -64,20 +67,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     seen.add(url);
     entries.push({
       url,
-      lastModified: now,
       changeFrequency: 'weekly',
       priority: 0.75,
     });
   }
 
+  // Only include live backend-published products in the sitemap.
+  // Fallback preview items (`source === 'fallback'`) are excluded.
   for (const product of products) {
+    if (product.source === 'fallback') continue;
     const url = canonicalUrl(`/products/${product.slug}`);
     if (seen.has(url)) continue;
     seen.add(url);
-    const updated = product.createdAt ? new Date(product.createdAt) : now;
+    const updated = product.createdAt ? new Date(product.createdAt) : null;
     entries.push({
       url,
-      lastModified: Number.isNaN(updated.getTime()) ? now : updated,
+      ...(updated && !Number.isNaN(updated.getTime()) ? { lastModified: updated } : {}),
       changeFrequency: 'daily',
       priority: 0.85,
     });

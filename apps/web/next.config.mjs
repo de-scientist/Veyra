@@ -7,6 +7,7 @@ const nextConfig = {
   // Storefront fallback imagery is served locally from apps/web/public/.
   // Cloudinary delivery host supports backend provider-hosted media (hostname-only).
   images: {
+    formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       { protocol: 'https', hostname: 'res.cloudinary.com' },
     ],

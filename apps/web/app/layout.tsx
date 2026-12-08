@@ -30,6 +30,9 @@ export const viewport: Viewport = {
   ],
 };
 
+const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
+const bingVerification = process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION?.trim();
+
 export const metadata: Metadata = {
   title: {
     default: `${BRAND_NAME} — ${BRAND_DESCRIPTOR}`,
@@ -37,6 +40,14 @@ export const metadata: Metadata = {
   },
   description: BRAND_DEFAULT_DESCRIPTION,
   metadataBase: new URL(siteUrl),
+  ...(googleVerification || bingVerification
+    ? {
+        verification: {
+          ...(googleVerification ? { google: googleVerification } : {}),
+          ...(bingVerification ? { other: { 'msvalidate.01': bingVerification } } : {}),
+        },
+      }
+    : {}),
   openGraph: {
     title: `${BRAND_NAME} — ${BRAND_DESCRIPTOR}`,
     description: BRAND_DEFAULT_DESCRIPTION,
@@ -67,7 +78,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const websiteJsonLd = buildWebsiteJsonLd();
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en-KE" suppressHydrationWarning>
       <body>
         <ThemeScript />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(organizationJsonLd) }} />
