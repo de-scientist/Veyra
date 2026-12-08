@@ -5,8 +5,8 @@ import { JB_CONTACT_PHONE_DISPLAY, JB_CONTACT_PHONE_TEL } from '../../lib/busine
 import { toJsonLd } from '../../lib/json-ld';
 import {
   buildBreadcrumbJsonLd,
-  buildFaqJsonLd,
   buildPageMetadata,
+  buildWebPageJsonLd,
   type FaqItem,
 } from '../../lib/seo';
 
@@ -94,17 +94,21 @@ const FAQ_SECTIONS: Array<{ id: string; title: string; items: FaqItem[] }> = [
 ];
 
 export default function FaqPage() {
-  const allItems = FAQ_SECTIONS.flatMap((section) => section.items);
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
     { name: 'Home', path: '/' },
     { name: 'FAQ', path: '/faq' },
   ]);
-  const faqJsonLd = buildFaqJsonLd(allItems);
+  const webPageJsonLd = buildWebPageJsonLd({
+    name: 'Frequently Asked Questions — JB Mercantile',
+    description:
+      'Answers to common questions about shopping at JB Mercantile in Kenya, paying with M-Pesa, delivery options, order tracking, and returns.',
+    path: '/faq',
+  });
 
   return (
     <main className="container page-shell">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(breadcrumbJsonLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(faqJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(webPageJsonLd) }} />
 
       <nav aria-label="Breadcrumb" className="breadcrumbs">
         <ol>
@@ -159,7 +163,8 @@ export default function FaqPage() {
             <a href={JB_CONTACT_PHONE_TEL} className="text-link">
               {JB_CONTACT_PHONE_DISPLAY}
             </a>
-            , or review our{' '}
+            , review our{' '}
+            <Link href="/guides" className="text-link">Buying &amp; Shopping Guides</Link>, or check our{' '}
             <Link href="/shipping-policy" className="text-link">Shipping &amp; Delivery Policy</Link> and{' '}
             <Link href="/returns-policy" className="text-link">Returns &amp; Refunds Policy</Link>.
           </p>
