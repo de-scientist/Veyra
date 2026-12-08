@@ -6,6 +6,7 @@ import {
   JB_CONTACT_PHONE_BARE,
   JB_CONTACT_PHONE_DISPLAY,
 } from './business-contact';
+import { CANONICAL_APP_URL, resolveAppBaseUrl } from './env';
 import { productInStock, type Product } from './catalog';
 
 /**
@@ -17,12 +18,27 @@ import { productInStock, type Product } from './catalog';
  * business phone numbers and email from `lib/business-contact.ts`.
  */
 
-export const CANONICAL_DOMAIN = 'https://jbmercantile.co.ke';
+export const CANONICAL_DOMAIN = CANONICAL_APP_URL;
 
 export function getSiteUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (!raw) return CANONICAL_DOMAIN;
-  return raw.replace(/\/+$/, '');
+  return resolveAppBaseUrl(process.env.NEXT_PUBLIC_APP_URL);
+}
+
+/**
+ * Build Google Search Console and Bing Webmaster Tools verification metadata
+ * strictly from explicit `NEXT_PUBLIC_*` environment variables.
+ * Never emits placeholder tokens or unrelated environment values.
+ */
+export function buildSiteVerificationMetadata(
+  env: Record<string, string | undefined> = process.env,
+): Metadata['verification'] | undefined {
+  const google = env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() || undefined;
+  const bing = env.NEXT_PUBLIC_BING_SITE_VERIFICATION?.trim() || undefined;
+  if (!google && !bing) return undefined;
+  return {
+    ...(google ? { google } : {}),
+    ...(bing ? { other: { 'msvalidate.01': bing } } : {}),
+  };
 }
 
 export const SITE_URL = getSiteUrl();

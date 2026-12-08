@@ -18,6 +18,7 @@ import {
   buildOrganizationJsonLd,
   buildPageMetadata,
   buildProductJsonLd,
+  buildSiteVerificationMetadata,
   buildWebPageJsonLd,
   buildWebsiteJsonLd,
   canonicalUrl,
@@ -255,5 +256,20 @@ describe('Technical SEO: robots.ts, sitemap.ts, guides & llms files', () => {
       expect(content).not.toContain('veyra.example.com');
       expect(content).not.toContain('localhost');
     }
+  });
+
+  it('buildSiteVerificationMetadata emits Google and Bing tokens only when explicitly set', () => {
+    expect(buildSiteVerificationMetadata({})).toBeUndefined();
+    expect(buildSiteVerificationMetadata({ NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: '   ' })).toBeUndefined();
+    const both = buildSiteVerificationMetadata({
+      NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: ' google-token-123 ',
+      NEXT_PUBLIC_BING_SITE_VERIFICATION: 'bing-token-456',
+      AUTH_SECRET: 'must-never-leak',
+    });
+    expect(both).toEqual({
+      google: 'google-token-123',
+      other: { 'msvalidate.01': 'bing-token-456' },
+    });
+    expect(JSON.stringify(both)).not.toContain('must-never-leak');
   });
 });
