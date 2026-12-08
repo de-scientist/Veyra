@@ -12,13 +12,14 @@
 
 ## Departments
 - [Fashion](https://jbmercantile.co.ke/shop?department=fashion): Everyday clothing for men and women, plus accessories.
-- [Footwear](https://jbmercantile.co.ke/shop?department=footwear): Sneakers, casual shoes, and formal footwear for men and women.
+- [Footwear](https://jbmercantile.co.ke/shop?department=footwear): Sneakers, loafers, slippers, sandals, casual shoes, and formal footwear.
 - [Kitchen & Home](https://jbmercantile.co.ke/shop?department=kitchen-home): Kitchen appliances, cookware, and everyday home essentials.
 
 ## Key Public Pages
 - [Homepage](https://jbmercantile.co.ke/)
 - [Shop All Products](https://jbmercantile.co.ke/shop)
 - [All Categories](https://jbmercantile.co.ke/categories)
+- [Buying & Shopping Guides](https://jbmercantile.co.ke/guides)
 - [About JB Mercantile](https://jbmercantile.co.ke/about)
 - [Contact Us](https://jbmercantile.co.ke/contact)
 - [Frequently Asked Questions](https://jbmercantile.co.ke/faq)
@@ -27,6 +28,7 @@
 - [Privacy Policy](https://jbmercantile.co.ke/privacy-policy)
 - [Terms & Conditions](https://jbmercantile.co.ke/terms-and-conditions)
 - [XML Sitemap](https://jbmercantile.co.ke/sitemap.xml)
+- [Extended Machine-Readable Summary](https://jbmercantile.co.ke/llms-full.txt)
 
 ## Ordering & Payment Notes
 - All product prices, stock availability, and delivery fees are calculated authoritatively on the backend in KES.

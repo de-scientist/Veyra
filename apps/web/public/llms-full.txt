@@ -1,0 +1,37 @@
+# JB Mercantile — Extended Machine-Readable Reference
+
+> Verified business, catalogue, payment, delivery, and customer-guidance summary for search and AI retrieval systems.
+
+## Business Identity
+- Name: JB Mercantile
+- Canonical URL: https://jbmercantile.co.ke
+- Market: Kenya
+- Currency: KES (Kenyan Shillings)
+- Primary Phone: +254 751 627215
+- Secondary Phones: +254 729 934671, +254 741 298268
+- Email: infor@jbmercantile.co.ke
+- Operating Model: Online retail store serving Kenya (no physical storefront address published)
+
+## Core Product Departments
+1. Fashion (`https://jbmercantile.co.ke/shop?department=fashion`): Everyday clothing including dresses, tops, shirts, jeans, trousers, jumpsuits, and accessories.
+2. Footwear (`https://jbmercantile.co.ke/shop?department=footwear`): Sneakers, loafers, slippers, sandals, casual shoes, and formal footwear.
+3. Kitchen & Home (`https://jbmercantile.co.ke/shop?department=kitchen-home`): Kitchen essentials, cookware, and everyday household items.
+
+## Checkout, Payments & Delivery Rules
+- Pricing & Stock: Product prices, variant availability, and stock status are authoritative on the backend and displayed per variant on each product page.
+- Payment Verification: JB Mercantile accepts M-Pesa (STK Push and guided Paybill/Pochi manual reference verification). An order is marked paid only after verified backend payment confirmation.
+- Delivery: Available pickup, local delivery, and courier options across Kenya—with exact zone-based delivery fees—are presented during checkout preview before order confirmation.
+
+## Buying & Customer Guides
+- [Buying & Shopping Guides Hub](https://jbmercantile.co.ke/guides)
+- [How to Choose Footwear & Care for Your Shoes in Kenya](https://jbmercantile.co.ke/guides/footwear-sizing-and-care)
+- [Everyday Clothing Fit, Fabric & Care Guide](https://jbmercantile.co.ke/guides/fashion-fit-and-care)
+- [How to Shop Online at JB Mercantile with M-Pesa](https://jbmercantile.co.ke/guides/shopping-with-mpesa-in-kenya)
+
+## Policies & Support
+- [FAQ](https://jbmercantile.co.ke/faq)
+- [Shipping & Delivery Policy](https://jbmercantile.co.ke/shipping-policy)
+- [Returns & Refunds Policy](https://jbmercantile.co.ke/returns-policy)
+- [Privacy Policy](https://jbmercantile.co.ke/privacy-policy)
+- [Terms & Conditions](https://jbmercantile.co.ke/terms-and-conditions)
+- [Contact JB Mercantile](https://jbmercantile.co.ke/contact)
