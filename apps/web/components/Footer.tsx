@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { PrivacyPreferencesButton } from './ConsentBanner';
 import { JBLogo } from './JBLogo';
 import { JBIcon } from './JBIcons';
 import { departments } from '../lib/catalog';
@@ -95,7 +96,7 @@ export async function Footer() {
       <div className="site-footer__bottom">
         <div className="container site-footer__bottom-inner">
           <span>© {new Date().getFullYear()} JB Mercantile. All rights reserved.</span>
-          <span>Kenya · KES pricing · Verified M-Pesa checkout</span>
+          <span>Kenya · KES pricing · Verified M-Pesa checkout · <PrivacyPreferencesButton /></span>
         </div>
       </div>
     </footer>

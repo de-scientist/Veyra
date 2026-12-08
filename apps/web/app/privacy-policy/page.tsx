@@ -59,6 +59,26 @@ export default function PrivacyPolicyPage() {
           </p>
         </section>
 
+        <section className="info-card" aria-labelledby="privacy-analytics">
+          <h2 id="privacy-analytics">Cookies, Storage &amp; Optional Analytics</h2>
+          <ul className="info-list">
+            <li>
+              <strong>Essential storage &amp; cookies:</strong> Required to keep your shopping cart, login session, and
+              M-Pesa checkout working. These cannot be disabled while using storefront accounts or checkout.
+            </li>
+            <li>
+              <strong>Optional storefront analytics:</strong> Off by default. If you choose &ldquo;Accept Analytics&rdquo;,
+              JB Mercantile may measure aggregated page views and shopping funnel steps (such as product views, cart
+              updates, and verified order completions) in Kenyan Shillings (KES) without sending your email address,
+              phone number, street address, or M-Pesa credentials.
+            </li>
+            <li>
+              <strong>Your choice:</strong> You can accept or decline optional analytics and update your preference at any
+              time using the &ldquo;Privacy preferences&rdquo; link in the footer.
+            </li>
+          </ul>
+        </section>
+
         <section className="info-card" aria-labelledby="privacy-contact">
           <h2 id="privacy-contact">Questions About Your Data</h2>
           <p>

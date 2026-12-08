@@ -1,6 +1,8 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 
+import { AnalyticsProvider } from '../components/AnalyticsProvider';
+import { ConsentBanner } from '../components/ConsentBanner';
 import { Footer } from '../components/Footer';
 import { Header } from '../components/Header';
 import { ThemeProvider, ThemeScript } from '../components/ThemeProvider';
@@ -12,6 +14,7 @@ import {
   BRAND_NAME,
   BRAND_OG_IMAGE,
   buildOrganizationJsonLd,
+  buildSiteVerificationMetadata,
   buildWebsiteJsonLd,
   canonicalUrl,
   getSiteUrl,
@@ -30,8 +33,7 @@ export const viewport: Viewport = {
   ],
 };
 
-const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
-const bingVerification = process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION?.trim();
+const verification = buildSiteVerificationMetadata(process.env);
 
 export const metadata: Metadata = {
   title: {
@@ -40,14 +42,7 @@ export const metadata: Metadata = {
   },
   description: BRAND_DEFAULT_DESCRIPTION,
   metadataBase: new URL(siteUrl),
-  ...(googleVerification || bingVerification
-    ? {
-        verification: {
-          ...(googleVerification ? { google: googleVerification } : {}),
-          ...(bingVerification ? { other: { 'msvalidate.01': bingVerification } } : {}),
-        },
-      }
-    : {}),
+  ...(verification ? { verification } : {}),
   openGraph: {
     title: `${BRAND_NAME} — ${BRAND_DESCRIPTOR}`,
     description: BRAND_DEFAULT_DESCRIPTION,
@@ -92,6 +87,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Header />
               <div id="main-content" tabIndex={-1}>{children}</div>
               <Footer />
+              <AnalyticsProvider />
+              <ConsentBanner />
             </SessionProvider>
           </ToastProvider>
         </ThemeProvider>
