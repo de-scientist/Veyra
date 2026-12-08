@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import {
+  JB_CONTACT_ALL_PHONES,
   JB_CONTACT_EMAIL,
   JB_CONTACT_PHONE_BARE,
   JB_CONTACT_PHONE_DISPLAY,
@@ -13,7 +14,7 @@ import { productInStock, type Product } from './catalog';
  * Canonical domain defaults to `https://jbmercantile.co.ke` when
  * `NEXT_PUBLIC_APP_URL` is unset. Only verified business facts are published:
  * brand name, departments, KES currency, M-Pesa checkout, and the confirmed
- * business phone number from `lib/business-contact.ts`.
+ * business phone numbers and email from `lib/business-contact.ts`.
  */
 
 export const CANONICAL_DOMAIN = 'https://jbmercantile.co.ke';
@@ -39,6 +40,25 @@ export function canonicalUrl(path: string): string {
   return `${base}${normalized}`;
 }
 
+export function toAbsoluteAssetUrl(assetPath: string | null | undefined): string {
+  if (!assetPath || !assetPath.trim()) return canonicalUrl(BRAND_OG_IMAGE);
+  const trimmed = assetPath.trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return canonicalUrl(trimmed);
+}
+
+export function organizationId(): string {
+  return `${getSiteUrl()}/#organization`;
+}
+
+export function websiteId(): string {
+  return `${getSiteUrl()}/#website`;
+}
+
+export function webpageId(path: string): string {
+  return `${canonicalUrl(path)}#webpage`;
+}
+
 export type PageMetadataInput = {
   title: string;
   description: string;
@@ -59,7 +79,7 @@ export function buildPageMetadata(input: PageMetadataInput): Metadata {
   const fullTitle = input.absoluteTitle
     ? input.title
     : `${input.title} | ${BRAND_NAME}`;
-  const ogImage = input.image || canonicalUrl(BRAND_OG_IMAGE);
+  const ogImage = toAbsoluteAssetUrl(input.image);
 
   return {
     title: input.absoluteTitle ? { absolute: input.title } : input.title,
@@ -96,11 +116,15 @@ export function buildOrganizationJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@type': ['Organization', 'OnlineStore'],
+    '@id': organizationId(),
     name: BRAND_NAME,
     slogan: BRAND_DESCRIPTOR,
     description: BRAND_DEFAULT_DESCRIPTION,
     url: base,
-    logo: `${base}${BRAND_OG_IMAGE}`,
+    logo: {
+      '@type': 'ImageObject',
+      url: canonicalUrl(BRAND_OG_IMAGE),
+    },
     telephone: JB_CONTACT_PHONE_BARE,
     email: JB_CONTACT_EMAIL,
     areaServed: {
@@ -109,14 +133,14 @@ export function buildOrganizationJsonLd() {
     },
     currenciesAccepted: 'KES',
     paymentAccepted: 'M-Pesa',
-    contactPoint: {
+    contactPoint: JB_CONTACT_ALL_PHONES.map((phone) => ({
       '@type': 'ContactPoint',
-      telephone: JB_CONTACT_PHONE_BARE,
+      telephone: phone.bare,
       email: JB_CONTACT_EMAIL,
       contactType: 'customer service',
       areaServed: 'KE',
       availableLanguage: ['English', 'Swahili'],
-    },
+    })),
   };
 }
 
@@ -125,14 +149,36 @@ export function buildWebsiteJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
+    '@id': websiteId(),
     name: BRAND_NAME,
     url: base,
     inLanguage: 'en-KE',
+    publisher: { '@id': organizationId() },
     potentialAction: {
       '@type': 'SearchAction',
       target: `${base}/search?q={search_term_string}`,
       'query-input': 'required name=search_term_string',
     },
+  };
+}
+
+export function buildWebPageJsonLd(opts: {
+  name: string;
+  description: string;
+  path: string;
+  type?: 'WebPage' | 'AboutPage' | 'ContactPage' | 'CollectionPage';
+}) {
+  const url = canonicalUrl(opts.path);
+  return {
+    '@context': 'https://schema.org',
+    '@type': opts.type ?? 'WebPage',
+    '@id': webpageId(opts.path),
+    name: opts.name,
+    description: opts.description,
+    url,
+    inLanguage: 'en-KE',
+    isPartOf: { '@id': websiteId() },
+    about: { '@id': organizationId() },
   };
 }
 
@@ -164,6 +210,10 @@ export function buildProductJsonLd(
   const lowPrice = prices.length ? Math.min(...prices) : product.price;
   const highPrice = prices.length ? Math.max(...prices) : product.price;
   const primarySku = product.variants[0]?.sku;
+  const images =
+    product.images.length > 0
+      ? product.images.map((img) => toAbsoluteAssetUrl(img))
+      : [canonicalUrl(BRAND_OG_IMAGE)];
 
   const offers =
     product.variants.length <= 1
@@ -174,7 +224,7 @@ export function buildProductJsonLd(
           price: lowPrice,
           availability,
           itemCondition: 'https://schema.org/NewCondition',
-          seller: { '@type': 'Organization', name: BRAND_NAME },
+          seller: { '@id': organizationId() },
         }
       : {
           '@type': 'AggregateOffer',
@@ -184,18 +234,21 @@ export function buildProductJsonLd(
           highPrice,
           offerCount: product.variants.length,
           availability,
-          seller: { '@type': 'Organization', name: BRAND_NAME },
+          itemCondition: 'https://schema.org/NewCondition',
+          seller: { '@id': organizationId() },
         };
 
   const schema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Product',
+    '@id': `${url}#product`,
     name: product.name,
     description: product.description || product.shortDescription,
     url,
-    image: product.images.length > 0 ? product.images : [canonicalUrl(BRAND_OG_IMAGE)],
+    image: images,
     brand: { '@type': 'Brand', name: product.brand || BRAND_NAME },
     category: opts?.categoryName ?? opts?.departmentName ?? undefined,
+    mainEntityOfPage: { '@id': webpageId(`/products/${product.slug}`) },
     ...(primarySku ? { sku: primarySku } : {}),
     offers,
   };
@@ -227,9 +280,12 @@ export function buildCollectionPageJsonLd(opts: {
   return {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
+    '@id': webpageId(opts.path),
     name: opts.name,
     description: opts.description,
     url,
+    inLanguage: 'en-KE',
+    isPartOf: { '@id': websiteId() },
     ...(opts.products.length > 0
       ? {
           mainEntity: {
@@ -268,15 +324,13 @@ export function buildAboutPageJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@type': 'AboutPage',
+    '@id': webpageId('/about'),
     name: `About ${BRAND_NAME}`,
     description: BRAND_DEFAULT_DESCRIPTION,
     url: canonicalUrl('/about'),
-    mainEntity: {
-      '@type': 'Organization',
-      name: BRAND_NAME,
-      url: getSiteUrl(),
-      telephone: JB_CONTACT_PHONE_BARE,
-    },
+    inLanguage: 'en-KE',
+    isPartOf: { '@id': websiteId() },
+    mainEntity: { '@id': organizationId() },
   };
 }
 
@@ -284,15 +338,40 @@ export function buildContactPageJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@type': 'ContactPage',
+    '@id': webpageId('/contact'),
     name: `Contact ${BRAND_NAME}`,
     description: `Contact ${BRAND_NAME} customer support in Kenya on ${JB_CONTACT_PHONE_DISPLAY}.`,
     url: canonicalUrl('/contact'),
-    mainEntity: {
-      '@type': 'Organization',
-      name: BRAND_NAME,
-      telephone: JB_CONTACT_PHONE_BARE,
-      email: JB_CONTACT_EMAIL,
-      url: getSiteUrl(),
-    },
+    inLanguage: 'en-KE',
+    isPartOf: { '@id': websiteId() },
+    mainEntity: { '@id': organizationId() },
+  };
+}
+
+export function buildArticleJsonLd(opts: {
+  title: string;
+  description: string;
+  path: string;
+  datePublished: string;
+  dateModified?: string;
+  image?: string | null;
+  section?: string;
+}) {
+  const url = canonicalUrl(opts.path);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    '@id': `${url}#article`,
+    headline: opts.title,
+    description: opts.description,
+    url,
+    inLanguage: 'en-KE',
+    datePublished: opts.datePublished,
+    dateModified: opts.dateModified ?? opts.datePublished,
+    image: toAbsoluteAssetUrl(opts.image),
+    ...(opts.section ? { articleSection: opts.section } : {}),
+    author: { '@id': organizationId() },
+    publisher: { '@id': organizationId() },
+    mainEntityOfPage: { '@id': webpageId(opts.path) },
   };
 }
