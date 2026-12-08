@@ -83,6 +83,12 @@ export async function buildApp(): Promise<FastifyInstance> {
     },
   });
 
+  app.addHook('onSend', async (request, reply) => {
+    if (!reply.hasHeader('x-request-id')) {
+      reply.header('x-request-id', request.id);
+    }
+  });
+
   // Bodiless mutating requests (e.g. POST .../images/:id/primary, POST
   // /auth/logout) carry no payload, but some clients stamp
   // `content-type: application/json` on them. Fastify's default JSON parser
