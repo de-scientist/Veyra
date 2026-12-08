@@ -9,6 +9,7 @@ import { useForm, type FieldErrors, type Resolver, type ResolverResult } from 'r
 import { z } from 'zod';
 
 import { getSessionUser } from '../lib/admin-api';
+import { requireApiBaseUrl } from '../lib/env';
 import {
   PASSWORD_REQUIREMENTS_TEXT,
   loginSchema,
@@ -43,7 +44,7 @@ export function safeRedirectTarget(raw: string | null): string {
   return safeTarget(raw);
 }
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+// Centralized API base URL resolved per request via requireApiBaseUrl().
 
 type ApiEnvelope = {
   data?: unknown;
@@ -53,7 +54,7 @@ type ApiEnvelope = {
 async function authRequest(path: string, body: Record<string, string>) {
   let response: Response;
   try {
-    response = await fetch(`${apiBaseUrl}/api/v1${path}`, {
+    response = await fetch(`${requireApiBaseUrl()}/api/v1${path}`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'content-type': 'application/json' },

@@ -7,7 +7,7 @@
  * The helper never sees the Cloudinary API secret; only the signed fields.
  */
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+import { requireApiBaseUrl } from './env';
 
 export type MediaContext = 'product' | 'profile';
 
@@ -59,7 +59,7 @@ export async function requestUploadAuthorization(
   context: MediaContext,
   file: { type: string; size: number },
 ): Promise<UploadAuthorization> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/media/sign-upload`, {
+  const response = await fetch(`${requireApiBaseUrl()}/api/v1/media/sign-upload`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'content-type': 'application/json' },

@@ -72,8 +72,107 @@ const envSchema = z.object({
         message: 'SESSION_SECRET must be explicitly set to a strong secret in production.',
       });
     }
+    if (isLocalhostOrigin(data.APP_URL)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['APP_URL'],
+        message: 'APP_URL must not point to localhost in production.',
+      });
+    }
+    if (isLocalhostOrigin(data.CORS_ORIGIN)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['CORS_ORIGIN'],
+        message: 'CORS_ORIGIN must not point to localhost in production.',
+      });
+    }
+    if (data.MPESA_ENVIRONMENT === 'production') {
+      const requiredMpesa = [
+        ['MPESA_CONSUMER_KEY', data.MPESA_CONSUMER_KEY ?? data.M_PESA_CONSUMER_KEY],
+        ['MPESA_CONSUMER_SECRET', data.MPESA_CONSUMER_SECRET ?? data.M_PESA_CONSUMER_SECRET],
+        ['MPESA_SHORTCODE', data.MPESA_SHORTCODE ?? data.M_PESA_SHORTCODE],
+        ['MPESA_PASSKEY', data.MPESA_PASSKEY ?? data.M_PESA_PASSKEY],
+        ['MPESA_CALLBACK_URL', data.MPESA_CALLBACK_URL],
+        ['MPESA_CALLBACK_SECRET', data.MPESA_CALLBACK_SECRET],
+      ] as const;
+      for (const [key, val] of requiredMpesa) {
+        if (!val || !val.trim()) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [key],
+            message: `${key} is required when MPESA_ENVIRONMENT is production.`,
+          });
+        }
+      }
+      if (data.MPESA_CALLBACK_URL && !data.MPESA_CALLBACK_URL.startsWith('https://')) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['MPESA_CALLBACK_URL'],
+          message: 'MPESA_CALLBACK_URL must use https:// in production M-Pesa mode.',
+        });
+      }
+    }
   }
 });
+
+function isLocalhostOrigin(raw: string): boolean {
+  return raw
+    .split(',')
+    .map((part) => part.trim())
+    .some((part) => {
+      try {
+        const host = new URL(part).hostname;
+        return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+      } catch {
+        return false;
+      }
+    });
+}
+
+export type SafeConfigDiagnostics = {
+  environment: 'development' | 'test' | 'production';
+  databaseConfigured: boolean;
+  authSecretsCustom: boolean;
+  corsNonLocalhost: boolean;
+  appUrlHttps: boolean;
+  mpesaEnvironment: 'sandbox' | 'production';
+  mpesaConfigured: boolean;
+  mpesaCallbackSecretConfigured: boolean;
+  googleOAuthConfigured: boolean;
+  cloudinaryConfigured: boolean;
+  emailProvider: 'log' | 'mock' | 'smtp';
+  smsProvider: 'mock' | 'log';
+};
+
+/**
+ * Safe startup/readiness configuration diagnostics.
+ * Never returns secret values, connection strings, or credentials.
+ */
+export function getSafeConfigDiagnostics(parsed: ReturnType<typeof parseEnv>): SafeConfigDiagnostics {
+  const mpesaConfigured = Boolean(
+    (parsed.MPESA_CONSUMER_KEY ?? parsed.M_PESA_CONSUMER_KEY) &&
+      (parsed.MPESA_CONSUMER_SECRET ?? parsed.M_PESA_CONSUMER_SECRET) &&
+      (parsed.MPESA_SHORTCODE ?? parsed.M_PESA_SHORTCODE) &&
+      (parsed.MPESA_PASSKEY ?? parsed.M_PESA_PASSKEY) &&
+      parsed.MPESA_CALLBACK_URL,
+  );
+  return {
+    environment: parsed.NODE_ENV,
+    databaseConfigured: Boolean(parsed.DATABASE_URL),
+    authSecretsCustom: parsed.AUTH_SECRET !== DEV_AUTH_SECRET && parsed.SESSION_SECRET !== DEV_SESSION_SECRET,
+    corsNonLocalhost: !isLocalhostOrigin(parsed.CORS_ORIGIN),
+    appUrlHttps: parsed.APP_URL.startsWith('https://'),
+    mpesaEnvironment: parsed.MPESA_ENVIRONMENT,
+    mpesaConfigured,
+    mpesaCallbackSecretConfigured: Boolean(parsed.MPESA_CALLBACK_SECRET),
+    googleOAuthConfigured: Boolean(parsed.GOOGLE_CLIENT_ID && parsed.GOOGLE_CLIENT_SECRET),
+    cloudinaryConfigured: Boolean(
+      parsed.CLOUDINARY_CLOUD_NAME && parsed.CLOUDINARY_API_KEY && parsed.CLOUDINARY_API_SECRET,
+    ),
+    emailProvider: parsed.EMAIL_PROVIDER,
+    smsProvider: parsed.SMS_PROVIDER,
+  };
+}
 
 export function parseEnv(raw: NodeJS.ProcessEnv) {
   return envSchema.parse(raw);

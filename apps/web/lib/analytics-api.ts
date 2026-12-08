@@ -1,7 +1,7 @@
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+import { requireApiBaseUrl } from './env';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${apiBaseUrl}/api/v1${path}`, {
+  const response = await fetch(`${requireApiBaseUrl()}/api/v1${path}`, {
     ...init,
     credentials: 'include',
     headers: { 'content-type': 'application/json', ...init?.headers },
@@ -97,7 +97,7 @@ export async function exportReport(report: string, query: AnalyticsQuery & { exp
   if (query.from) params.set('from', toAnalyticsDateTime(query.from));
   if (query.to) params.set('to', toAnalyticsDateTime(query.to));
   if (query.exportLimit) params.set('exportLimit', String(query.exportLimit));
-  const response = await fetch(`${apiBaseUrl}/api/v1/admin/analytics/export/${report}?${params.toString()}`, { credentials: 'include' });
+  const response = await fetch(`${requireApiBaseUrl()}/api/v1/admin/analytics/export/${report}?${params.toString()}`, { credentials: 'include' });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
     throw new Error(body?.error?.message ?? 'Export failed.');

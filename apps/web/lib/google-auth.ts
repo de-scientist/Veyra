@@ -6,7 +6,7 @@
  * Nothing auth-sensitive is kept in localStorage/sessionStorage.
  */
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+import { requireApiBaseUrl } from './env';
 
 type ApiEnvelope<T> = {
   data?: T;
@@ -16,7 +16,7 @@ type ApiEnvelope<T> = {
 async function googleRequest<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${apiBaseUrl}/api/v1${path}`, {
+    response = await fetch(`${requireApiBaseUrl()}/api/v1${path}`, {
       ...init,
       credentials: 'include',
       headers: {
@@ -50,7 +50,7 @@ export async function getGoogleStatus(): Promise<{ configured: boolean }> {
 
 /** Backend initiation URL — the browser navigates here (full redirect). */
 export function googleStartUrl(redirect: string): string {
-  return `${apiBaseUrl}/api/v1/auth/google/start?redirect=${encodeURIComponent(redirect)}`;
+  return `${requireApiBaseUrl()}/api/v1/auth/google/start?redirect=${encodeURIComponent(redirect)}`;
 }
 
 /**

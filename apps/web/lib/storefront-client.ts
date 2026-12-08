@@ -8,13 +8,12 @@
  * fallback catalogue when the backend is unavailable or returns empty.
  */
 
+import { resolveApiBaseUrl } from './env';
 import {
   FALLBACK_CATEGORIES,
   FALLBACK_COLLECTIONS,
   getFallbackSuggestions,
 } from './fallback-catalogue';
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
 export type NavCategory = { slug: string; name: string; parentSlug: string | null; pillar: string };
 
@@ -34,6 +33,8 @@ function flatten(nodes: CategoryNode[], pillar: string, parentSlug: string | nul
 }
 
 async function get<T>(path: string): Promise<T | null> {
+  const apiBaseUrl = resolveApiBaseUrl();
+  if (!apiBaseUrl) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 4000);
   try {

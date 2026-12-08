@@ -1,4 +1,4 @@
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+import { requireApiBaseUrl } from './env';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // Content-Type is only meaningful with a payload. Sending
@@ -6,7 +6,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // makes strict servers reject the empty body with a 400 before the handler
   // runs — so the header travels only when a body is present.
   const hasBody = init?.body !== undefined && init?.body !== null;
-  const response = await fetch(`${apiBaseUrl}/api/v1${path}`, {
+  const response = await fetch(`${requireApiBaseUrl()}/api/v1${path}`, {
     ...init,
     credentials: 'include',
     headers: { ...(hasBody ? { 'content-type': 'application/json' } : {}), ...init?.headers },

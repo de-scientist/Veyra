@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { requireApiBaseUrl } from '../lib/env';
 import { AdminStatusBadge, formatAdminDate } from './admin';
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
 type DeliveryRow = {
   id: string;
@@ -24,7 +23,7 @@ type DeliveryRow = {
 };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${apiBaseUrl}/api/v1${path}`, { ...init, credentials: 'include', headers: { 'content-type': 'application/json', ...init?.headers } });
+  const response = await fetch(`${requireApiBaseUrl()}/api/v1${path}`, { ...init, credentials: 'include', headers: { 'content-type': 'application/json', ...init?.headers } });
   const body = (await response.json().catch(() => null)) as { data?: T; error?: { message?: string } } | null;
   if (!response.ok) throw new Error(body?.error?.message ?? 'Request failed');
   return body?.data as T;

@@ -34,9 +34,9 @@ import {
   getFallbackProductBySlug,
   getFallbackSuggestions,
 } from './fallback-catalogue';
+import { resolveApiBaseUrl } from './env';
 import { sanitizeProductImages } from './fallback-images';
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 const REVALIDATE_SECONDS = 60;
 const REQUEST_TIMEOUT_MS = 5000;
 const BACKEND_COOLDOWN_MS = 15_000;
@@ -183,6 +183,12 @@ function logBackendFallback(context: string, reason: unknown): void {
 async function apiGet<T>(path: string): Promise<T> {
   if (Date.now() < backendUnavailableUntil) {
     const error = new Error(`Backend cooldown active for ${path}`) as Error & { status?: number };
+    error.status = 503;
+    throw error;
+  }
+  const apiBase = resolveApiBaseUrl();
+  if (!apiBase) {
+    const error = new Error(`Storefront API URL is not configured for ${path}`) as Error & { status?: number };
     error.status = 503;
     throw error;
   }
