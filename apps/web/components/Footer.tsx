@@ -74,6 +74,7 @@ export async function Footer() {
           <h4>Customer service</h4>
           <ul>
             <li><Link href="/faq">FAQ</Link></li>
+            <li><Link href="/guides">Buying guides</Link></li>
             <li><Link href="/contact">Contact us</Link></li>
             <li><Link href="/shipping-policy">Shipping &amp; delivery</Link></li>
             <li><Link href="/returns-policy">Returns &amp; refunds</Link></li>

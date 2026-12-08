@@ -12,6 +12,7 @@ import {
   BRAND_DESCRIPTOR,
   BRAND_NAME,
   buildPageMetadata,
+  buildWebPageJsonLd,
   canonicalUrl,
 } from '../lib/seo';
 import {
@@ -56,8 +57,15 @@ export default async function HomePage() {
         }
       : null;
 
+  const webPageJsonLd = buildWebPageJsonLd({
+    name: `${BRAND_NAME} — ${BRAND_DESCRIPTOR}`,
+    description: BRAND_DEFAULT_DESCRIPTION,
+    path: '/',
+  });
+
   return (
     <main className="container page-shell">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(webPageJsonLd) }} />
       {featuredJsonLd ? (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(featuredJsonLd) }} />
       ) : null}
@@ -156,6 +164,33 @@ export default async function HomePage() {
       ) : null}
 
       <TrustStrip />
+
+      <section className="section-block" aria-labelledby="jb-kenya-guide-heading">
+        <div className="section-heading">
+          <h2 id="jb-kenya-guide-heading">Shopping with JB Mercantile in Kenya</h2>
+          <Link href="/guides">Buying guides</Link>
+        </div>
+        <div className="info-grid">
+          <div className="info-card">
+            <h3>Curated Fashion, Footwear &amp; Home</h3>
+            <p className="muted-copy">
+              Browse clothing, sneakers, formal shoes, and kitchen &amp; home essentials priced transparently in Kenyan
+              Shillings (KES). Check live variant availability on every product page or explore our{' '}
+              <Link href="/categories" className="text-link">category directory</Link>.
+            </p>
+          </div>
+          <div className="info-card">
+            <h3>M-Pesa Checkout &amp; Kenya Delivery</h3>
+            <p className="muted-copy">
+              Complete orders with M-Pesa STK Push or verified manual Paybill/Pochi confirmation. Review our{' '}
+              <Link href="/shipping-policy" className="text-link">delivery policy</Link>,{' '}
+              <Link href="/returns-policy" className="text-link">returns policy</Link>,{' '}
+              <Link href="/faq" className="text-link">FAQ</Link>, or{' '}
+              <Link href="/contact" className="text-link">contact support</Link>.
+            </p>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }

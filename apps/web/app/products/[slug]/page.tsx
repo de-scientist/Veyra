@@ -18,6 +18,7 @@ import {
   buildBreadcrumbJsonLd,
   buildPageMetadata,
   buildProductJsonLd,
+  buildWebPageJsonLd,
 } from '../../../lib/seo';
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
@@ -30,10 +31,13 @@ export async function generateMetadata({ params }: { params: { slug: string } })
       noIndex: true,
     });
   }
-  const description =
+  const baseDesc =
     product.shortDescription ||
     product.description ||
     `Shop ${product.name} at JB Mercantile in Kenya with M-Pesa checkout.`;
+  const description = baseDesc.includes('KES') || baseDesc.includes('Kenya')
+    ? baseDesc
+    : `${baseDesc} Priced in KES with M-Pesa checkout at JB Mercantile Kenya.`;
   return buildPageMetadata({
     title: product.name,
     description,
@@ -77,6 +81,12 @@ export default async function ProductPage({ params }: { params: { slug: string }
     departmentName: department?.name ?? null,
   });
 
+  const webPageJsonLd = buildWebPageJsonLd({
+    name: product.name,
+    description: product.shortDescription || product.description || `${product.name} on JB Mercantile`,
+    path: `/products/${product.slug}`,
+  });
+
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
     { name: 'Home', path: '/' },
     { name: 'Shop', path: '/shop' },
@@ -87,6 +97,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
 
   return (
     <main className="container page-shell product-page">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(webPageJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(productJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(breadcrumbJsonLd) }} />
 

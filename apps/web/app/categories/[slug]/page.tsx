@@ -40,11 +40,13 @@ export async function generateMetadata({
       noIndex: true,
     });
   }
+  const department = getDepartmentBySlug(category.department);
+  const deptLabel = department ? `${department.name} · ` : '';
   const desc = category.description
-    ? `${category.description} Shop ${category.name.toLowerCase()} at JB Mercantile in Kenya with M-Pesa checkout.`
-    : `Shop ${category.name.toLowerCase()} at JB Mercantile in Kenya with M-Pesa checkout.`;
+    ? `${category.description} Shop ${category.name.toLowerCase()} (${deptLabel}KES pricing) at JB Mercantile in Kenya with M-Pesa checkout.`
+    : `Shop ${category.name.toLowerCase()} at JB Mercantile in Kenya. Browse available styles and prices in KES with M-Pesa checkout.`;
   return buildPageMetadata({
-    title: category.name,
+    title: `${category.name} — Kenya Online Store`,
     description: desc,
     path: `/categories/${category.slug}`,
     noIndex: hasActiveFacets(searchParams),
@@ -165,6 +167,35 @@ export default async function CategoryPage({ params, searchParams }: { params: {
           ) : null}
         </section>
       </div>
+
+      <section className="section-block info-card" aria-labelledby="category-guidance-heading">
+        <h2 id="category-guidance-heading">Shopping {category.name} at JB Mercantile</h2>
+        <p className="muted-copy">
+          Every {category.name.toLowerCase()} listing displays live variant options and pricing in Kenyan Shillings
+          (KES).{' '}
+          {department ? (
+            <>
+              Explore more in{' '}
+              <Link href={`/shop?department=${department.slug}`} className="text-link">{department.name}</Link>,{' '}
+            </>
+          ) : null}
+          read our{' '}
+          <Link
+            href={
+              category.department === 'footwear'
+                ? '/guides/footwear-sizing-and-care'
+                : category.department === 'fashion'
+                  ? '/guides/fashion-fit-and-care'
+                  : '/guides/shopping-with-mpesa-in-kenya'
+            }
+            className="text-link"
+          >
+            buying &amp; care guide
+          </Link>
+          , or review our <Link href="/shipping-policy" className="text-link">delivery options</Link> and{' '}
+          <Link href="/faq" className="text-link">FAQ</Link>.
+        </p>
+      </section>
     </main>
   );
 }
